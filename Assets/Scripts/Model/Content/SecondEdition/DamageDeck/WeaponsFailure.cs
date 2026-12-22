@@ -1,19 +1,15 @@
 ﻿using Ship;
 using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
 
 namespace DamageDeckCardSE
 {
-
     public class WeaponsFailure : GenericDamageCard
     {
         public WeaponsFailure()
         {
             Name = "Weapons Failure";
             Type = CriticalCardType.Ship;
-            ImageUrl = "https://i.imgur.com/GmoA8km.png";
+            ImageUrl = "DamageCards/WeaponsFailure";
         }
 
         public override void ApplyEffect(object sender, EventArgs e)
@@ -21,7 +17,7 @@ namespace DamageDeckCardSE
             Host.AfterGotNumberOfAttackDice += ReduceNumberOfAttackDice;
             Host.OnGenerateActions += CallAddCancelCritAction;
 
-            Host.Tokens.AssignCondition(typeof(Tokens.WeaponsFailureSECritToken));
+            Host.Tokens.AssignCondition(typeof(Tokens.WeaponsFailureCritToken));
             Triggers.FinishTrigger();
         }
 
@@ -29,31 +25,29 @@ namespace DamageDeckCardSE
         {
             base.DiscardEffect();
 
-            Messages.ShowInfo("Weapons Failure has been repaired, " + Host.PilotInfo.PilotName + "'s attack dice have been restored");
+            Messages.ShowInfo($"{Name} has been repaired, {Host.PilotInfo.PilotName}'s attack dice have been restored");
 
-            Host.Tokens.RemoveCondition(typeof(Tokens.WeaponsFailureSECritToken));
+            Host.Tokens.RemoveCondition(typeof(Tokens.WeaponsFailureCritToken));
             Host.AfterGotNumberOfAttackDice -= ReduceNumberOfAttackDice;
             Host.OnGenerateActions -= CallAddCancelCritAction;
         }
 
         private void ReduceNumberOfAttackDice(ref int value)
         {
-            Messages.ShowInfo("Weapons Failure: " + Host.PilotInfo.PilotName + "'s attack dice have been reduced by 1");
+            Messages.ShowInfo($"{Name}: {Host.PilotInfo.PilotName}'s attack dice have been reduced by 1");
 
             value--;
         }
-
     }
-
 }
 
 namespace Tokens
 {
-    public class WeaponsFailureSECritToken : CritToken
+    public class WeaponsFailureCritToken : CritToken
     {
-        public WeaponsFailureSECritToken(GenericShip host) : base(host)
+        public WeaponsFailureCritToken(GenericShip host) : base(host)
         {
-            Tooltip = "https://i.imgur.com/GmoA8km.png";
+            Tooltip = "DamageCards/WeaponsFailure";
         }
     }
 }

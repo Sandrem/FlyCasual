@@ -1,27 +1,24 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using System.Linq;
-using SubPhases;
-using Tokens;
+﻿using Actions;
 using ActionsList;
-using GameModes;
 using Arcs;
-using Actions;
-using Editions;
 using BoardTools;
+using Editions;
+using SubPhases;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Tokens;
 
 namespace Ship
 {
     public partial class GenericShip : ITargetLockable
     {
-        private     List<GenericAction> AvailableActionsList        = new List<GenericAction>();
-        private     List<GenericAction> AvailableFreeActionsList    = new List<GenericAction>();
-        private     List<GenericAction> AlreadyExecutedActions      = new List<GenericAction>();
+        private List<GenericAction> AvailableActionsList = new();
+        private List<GenericAction> AvailableFreeActionsList = new();
+        private List<GenericAction> AlreadyExecutedActions = new();
 
-        private     List<GenericAction> AvailableDiceModifications  = new List<GenericAction>();
-        private     List<GenericAction> AlreadUsedDiceModifications = new List<GenericAction>();
+        private List<GenericAction> AvailableDiceModifications = new();
+        private List<GenericAction> AlreadyUsedDiceModifications = new();
 
         public List<GenericAction> PlannedLinkedActions;
 
@@ -57,6 +54,9 @@ namespace Ship
         public event EventHandlerAction OnActionIsPerformed;
         public static event EventHandlerAction OnActionIsPerformedGlobal;
         public event EventHandlerAction OnActionIsPerformed_System;
+        public event EventHandlerActionBool OnActionTargetIsAllowed;
+        public static EventHandlerShipActionBool OnActionTargetIsAllowedGlobal;
+
 
         public event EventHandlerShipToken OnTokenIsAssigned;
         public event EventHandlerShipToken BeforeTokenIsAssigned;
@@ -76,13 +76,14 @@ namespace Ship
         public static event EventHandlerShipTargetLockable OnTargetLockIsAcquiredGlobal;
 
         public event EventHandlerShip OnCoordinateTargetIsSelected;
-        public event EventHandlerShip OnJamTargetIsSelected;        
+        public event EventHandlerShip OnJamTargetIsSelected;
 
         public event EventHandlerShip OnRerollIsConfirmed;
 
         public EventHandlerShipTokenBool BeforeRemovingTokenInEndPhase;
         public static EventHandlerShipTokenBool BeforeRemovingTokenInEndPhaseGlobal;
 
+        public event EventHandler OnBeforeDecloak;
         public event EventHandler OnDecloak;
         public event EventHandler OnSlam;
 
@@ -115,12 +116,12 @@ namespace Ship
         {
             AvailableActionsList = new List<GenericAction>();
 
-            foreach (var action in ActionBar.AllActions)
+            foreach (GenericAction action in ActionBar.AllActions)
             {
                 AddAvailableAction(action);
             }
 
-            if (OnGenerateActions != null) OnGenerateActions(this);
+            OnGenerateActions?.Invoke(this);
         }
 
         public List<GenericAction> GetAvailableActions()
@@ -145,11 +146,11 @@ namespace Ship
 
         public List<GenericAction> GetAvailableActionsAsRed()
         {
-            List<GenericAction> redActions = new List<GenericAction>();
+            List<GenericAction> redActions = new();
 
             GenerateAvailableActionsList();
 
-            foreach(GenericAction action in AvailableActionsList)
+            foreach (GenericAction action in AvailableActionsList)
             {
                 redActions.Add(GetActionAsRed(action));
             }
@@ -159,7 +160,7 @@ namespace Ship
 
         public List<GenericAction> GetAvailableActionsWhiteOnlyAsRed()
         {
-            List<GenericAction> redActions = new List<GenericAction>();
+            List<GenericAction> redActions = new();
 
             GenerateAvailableActionsList();
 
@@ -178,23 +179,23 @@ namespace Ship
 
         public void CallMovementActivationStart(Action callBack)
         {
-            if (OnMovementActivationStart != null) OnMovementActivationStart(this);
+            OnMovementActivationStart?.Invoke(this);
 
-            if (OnMovementActivationStartGlobal != null) OnMovementActivationStartGlobal(this);
+            OnMovementActivationStartGlobal?.Invoke(this);
 
             Triggers.ResolveTriggers(TriggerTypes.OnMovementActivationStart, callBack);
         }
 
         public void CallMovementActivationFinish(Action callback)
         {
-            if (OnMovementActivationFinish != null) OnMovementActivationFinish(this);
+            OnMovementActivationFinish?.Invoke(this);
 
             Triggers.ResolveTriggers(TriggerTypes.OnMovementActivationFinish, callback);
         }
 
         public void CallOnActionDecisionSubphaseEnd(Action callback)
         {
-            if (OnActionDecisionSubphaseEnd != null) OnActionDecisionSubphaseEnd(this);
+            OnActionDecisionSubphaseEnd?.Invoke(this);
 
             Triggers.ResolveTriggers(TriggerTypes.OnActionDecisionSubPhaseEnd, callback);
         }
@@ -227,6 +228,12 @@ namespace Ship
             );
         }
 
+        public void CallActionTargetIsAllowed(GenericAction action, ref bool isAllowed)
+        {
+            OnActionTargetIsAllowed?.Invoke(action, ref isAllowed);
+            OnActionTargetIsAllowedGlobal?.Invoke(this, action, ref isAllowed);
+        }
+
         public void CallBeforeActionIsPerformed(GenericAction action, Action callBack, bool isFree)
         {
             if (!action.IsRealAction)
@@ -243,21 +250,21 @@ namespace Ship
         public void GenerateAvailableFreeActionsList(List<GenericAction> freeActions)
         {
             AvailableFreeActionsList = new List<GenericAction>();
-            foreach (var action in freeActions)
+            foreach (GenericAction action in freeActions)
             {
                 AddAvailableFreeAction(action);
             }
 
-            if (OnGenerateActions != null) OnGenerateActions(this);
+            OnGenerateActions?.Invoke(this);
         }
 
         public bool CanPerformAction(GenericAction action)
         {
             bool result = action.IsActionAvailable();
 
-            if (OnTryAddAction != null) OnTryAddAction(this, action, ref result);
+            OnTryAddAction?.Invoke(this, action, ref result);
 
-            if (OnTryAddActionGlobal != null) OnTryAddActionGlobal(this, action, ref result);
+            OnTryAddActionGlobal?.Invoke(this, action, ref result);
 
             return result;
         }
@@ -266,9 +273,9 @@ namespace Ship
         {
             bool result = action.IsActionAvailable() && action.CanBePerformedAsAFreeAction;
 
-            if (OnTryAddAction != null) OnTryAddAction(this, action, ref result);
+            OnTryAddAction?.Invoke(this, action, ref result);
 
-            if (OnTryAddActionGlobal != null) OnTryAddActionGlobal(this, action, ref result);
+            OnTryAddActionGlobal?.Invoke(this, action, ref result);
 
             return result;
         }
@@ -283,7 +290,7 @@ namespace Ship
         {
             foreach (GenericAction freeAction in freeActions)
             {
-                if (freeAction.HostShip == null) freeAction.HostShip = Selection.ThisShip;
+                freeAction.HostShip ??= Selection.ThisShip;
             }
 
             GenerateAvailableFreeActionsList(freeActions);
@@ -294,14 +301,15 @@ namespace Ship
                     Name = "Free action",
                     TriggerOwner = this.Owner.PlayerNo,
                     TriggerType = TriggerTypes.OnFreeAction,
-                    EventHandler = delegate {
+                    EventHandler = delegate
+                    {
                         FreeActionDecisonSubPhase newSubPhase = (FreeActionDecisonSubPhase)Phases.StartTemporarySubPhaseNew
                         (
                             "Free action decision",
                             typeof(FreeActionDecisonSubPhase),
-                            (Action)delegate {
-                                var phase = Phases.CurrentSubPhase as FreeActionDecisonSubPhase;
-                                if (phase != null && phase.ActionWasPerformed)
+                            (Action)delegate
+                            {
+                                if (Phases.CurrentSubPhase is FreeActionDecisonSubPhase phase && phase.ActionWasPerformed)
                                 {
                                     ActionsHolder.TakeActionFinish(
                                         delegate
@@ -351,6 +359,11 @@ namespace Ship
             }
         }
 
+        public void RemoveAvailableAction(Type ActionType)
+        {
+            AvailableActionsList.RemoveAll(action => action.GetType().Equals(ActionType));
+        }
+
         public void AddAvailableFreeAction(GenericAction action)
         {
             if (CanPerformFreeAction(action))
@@ -374,9 +387,9 @@ namespace Ship
 
         public void RemoveAlreadyExecutedAction(GenericAction action)
         {
-            List<GenericAction> keys = new List<GenericAction>(AlreadyExecutedActions);
+            List<GenericAction> keys = new(AlreadyExecutedActions);
 
-            foreach (var executedAction in keys)
+            foreach (GenericAction executedAction in keys)
             {
                 if (executedAction.Name == action.Name)
                 {
@@ -392,7 +405,7 @@ namespace Ship
 
             if (action.IsRealAction)
             {
-                foreach (var executedAction in AlreadyExecutedActions)
+                foreach (GenericAction executedAction in AlreadyExecutedActions)
                 {
                     if (executedAction.Name == action.Name)
                     {
@@ -435,42 +448,42 @@ namespace Ship
             AvailableDiceModifications = new List<GenericAction>(); ;
 
             //OLD
-            foreach (var token in Tokens.GetAllTokens())
+            foreach (GenericToken token in Tokens.GetAllTokens())
             {
                 GenericAction action = token.GetAvailableEffects();
                 if (action != null) AddAvailableDiceModificationOwn(action);
             }
 
-            if (OnGenerateDiceModifications != null) OnGenerateDiceModifications(this);
+            OnGenerateDiceModifications?.Invoke(this);
 
-            if (OnGenerateDiceModificationsGlobal != null) OnGenerateDiceModificationsGlobal(this);
+            OnGenerateDiceModificationsGlobal?.Invoke(this);
         }
 
         private void GenerateDiceModificationsAfterRolled()
         {
             AvailableDiceModifications = new List<GenericAction>(); ;
 
-            if (OnGenerateDiceModificationsAfterRolled != null) OnGenerateDiceModificationsAfterRolled(this);
+            OnGenerateDiceModificationsAfterRolled?.Invoke(this);
 
-            if (OnGenerateDiceModificationsAfterRolledGlobal != null) OnGenerateDiceModificationsAfterRolledGlobal(this);
+            OnGenerateDiceModificationsAfterRolledGlobal?.Invoke(this);
         }
 
         private void GenerateDiceModificationsOpposite()
         {
             AvailableDiceModifications = new List<GenericAction>();
 
-            if (OnGenerateDiceModificationsOpposite != null) OnGenerateDiceModificationsOpposite(this);
+            OnGenerateDiceModificationsOpposite?.Invoke(this);
 
-            if (OnGenerateDiceModificationsOppositeGlobal != null) OnGenerateDiceModificationsOppositeGlobal(this);
+            OnGenerateDiceModificationsOppositeGlobal?.Invoke(this);
         }
 
         private void GenerateDiceModificationsCompareResults()
         {
             AvailableDiceModifications = new List<GenericAction>();
 
-            if (OnGenerateDiceModificationsCompareResults != null) OnGenerateDiceModificationsCompareResults(this);
+            OnGenerateDiceModificationsCompareResults?.Invoke(this);
 
-            if (OnGenerateDiceModificationsCompareResultsGlobal != null) OnGenerateDiceModificationsCompareResultsGlobal(this);
+            OnGenerateDiceModificationsCompareResultsGlobal?.Invoke(this);
         }
 
         // ADD DICE MODIFICATION TO A LIST
@@ -511,17 +524,17 @@ namespace Ship
                 switch (action.DiceModificationTiming)
                 {
                     case DiceModificationTimingType.Normal:
-                        if (OnTryAddAvailableDiceModification != null) OnTryAddAvailableDiceModification(this, action, ref result);
-                        if (OnTryAddAvailableDiceModificationGlobal != null) OnTryAddAvailableDiceModificationGlobal(this, action, ref result);
+                        OnTryAddAvailableDiceModification?.Invoke(this, action, ref result);
+                        OnTryAddAvailableDiceModificationGlobal?.Invoke(this, action, ref result);
                         break;
                     case DiceModificationTimingType.Opposite:
-                        if (OnTryAddDiceModificationOpposite != null) OnTryAddDiceModificationOpposite(this, action, ref result);
+                        OnTryAddDiceModificationOpposite?.Invoke(this, action, ref result);
                         break;
                     case DiceModificationTimingType.AfterRolled:
-                        if (OnTryAddDiceModificationAfterRolled != null) OnTryAddDiceModificationAfterRolled(this, action, ref result);
+                        OnTryAddDiceModificationAfterRolled?.Invoke(this, action, ref result);
                         break;
                     case DiceModificationTimingType.CompareResults:
-                        if (OnTryAddDiceModificationCompareResults != null) OnTryAddDiceModificationCompareResults(action, ref result);
+                        OnTryAddDiceModificationCompareResults?.Invoke(action, ref result);
                         break;
                     default:
                         break;
@@ -533,24 +546,24 @@ namespace Ship
 
         public void AddAlreadyUsedDiceModification(GenericAction action)
         {
-            if (!action.CanBeUsedFewTimes) AlreadUsedDiceModifications.Add(action);
+            if (!action.CanBeUsedFewTimes) AlreadyUsedDiceModifications.Add(action);
         }
 
         public void RemoveAlreadyUsedDiceModification(GenericAction action)
         {
-            AlreadUsedDiceModifications.RemoveAll(a => a.Name == action.Name);
+            AlreadyUsedDiceModifications.RemoveAll(a => a.Name == action.Name);
         }
 
         public void ClearAlreadyUsedDiceModifications()
         {
-            AlreadUsedDiceModifications = new List<GenericAction>();
+            AlreadyUsedDiceModifications = new List<GenericAction>();
         }
 
         private bool IsDiceModificationAlreadyUsed(GenericAction action)
         {
             bool result = false;
 
-            foreach (var alreadyUsedAction in AlreadUsedDiceModifications)
+            foreach (GenericAction alreadyUsedAction in AlreadyUsedDiceModifications)
             {
                 if (alreadyUsedAction.DiceModificationName == action.DiceModificationName)
                 {
@@ -571,8 +584,8 @@ namespace Ship
 
         public void CallBeforeAssignToken(GenericToken token, Action callback)
         {
-            if (BeforeTokenIsAssigned != null) BeforeTokenIsAssigned(this, token);
-            if (BeforeTokenIsAssignedGlobal != null) BeforeTokenIsAssignedGlobal(this, token);
+            BeforeTokenIsAssigned?.Invoke(this, token);
+            BeforeTokenIsAssignedGlobal?.Invoke(this, token);
 
             Triggers.ResolveTriggers(TriggerTypes.OnBeforeTokenIsAssigned, callback);
         }
@@ -591,21 +604,21 @@ namespace Ship
 
         public void CallOnConditionIsAssigned(GenericToken token)
         {
-            if (OnConditionIsAssigned != null) OnConditionIsAssigned(this, token);
+            OnConditionIsAssigned?.Invoke(this, token);
         }
 
         public void CallOnConditionIsRemoved(GenericToken token)
         {
-            if (OnConditionIsRemoved != null) OnConditionIsRemoved(this, token);
+            OnConditionIsRemoved?.Invoke(this, token);
         }
 
         public bool CanRemoveToken(GenericToken token)
         {
             bool result = true;
 
-            if (OnBeforeTokenIsRemoved != null) OnBeforeTokenIsRemoved(this, token, ref result);
+            OnBeforeTokenIsRemoved?.Invoke(this, token, ref result);
 
-            if (OnBeforeTokenIsRemovedGlobal != null) OnBeforeTokenIsRemovedGlobal(this, token, ref result);
+            OnBeforeTokenIsRemovedGlobal?.Invoke(this, token, ref result);
 
             return result;
         }
@@ -626,16 +639,19 @@ namespace Ship
             Triggers.ResolveTriggers(TriggerTypes.OnTargetLockIsAcquired, callback);
         }
 
-        public void ChooseTargetToAcquireTargetLock(Action callback, string abilityName, IImageHolder imageSource)
+        public void ChooseTargetToAcquireTargetLock(Action callback, string abilityName, IImageHolder imageSource, Func<GenericShip, bool> shipFilter = null)
         {
             AcquireTargetLockSubPhase selectTargetLockSubPhase = (AcquireTargetLockSubPhase)Phases.StartTemporarySubPhaseNew(
                 "Select target for Target Lock",
                 typeof(AcquireTargetLockSubPhase),
-                delegate {
+                delegate
+                {
                     UI.HideSkipButton();
                     Phases.FinishSubPhase(typeof(AcquireTargetLockSubPhase));
                     callback();
                 });
+
+            if (shipFilter != null) selectTargetLockSubPhase.FilterShipTargets = shipFilter;
 
             selectTargetLockSubPhase.RequiredPlayer = Owner.PlayerNo;
             selectTargetLockSubPhase.DescriptionShort = abilityName;
@@ -663,7 +679,7 @@ namespace Ship
 
         public bool ShouldRemoveTokenInEndPhase(GenericToken token)
         {
-            var remove = token.Temporary;
+            bool remove = token.Temporary;
             BeforeRemovingTokenInEndPhaseGlobal?.Invoke(this, token, ref remove);
             BeforeRemovingTokenInEndPhase?.Invoke(this, token, ref remove);
             return remove;
@@ -673,7 +689,7 @@ namespace Ship
 
         public void CallCoordinateTargetIsSelected(GenericShip targetShip, Action callback)
         {
-            if (OnCoordinateTargetIsSelected != null) OnCoordinateTargetIsSelected(targetShip);
+            OnCoordinateTargetIsSelected?.Invoke(targetShip);
 
             Triggers.ResolveTriggers(TriggerTypes.OnCoordinateTargetIsSelected, callback);
         }
@@ -682,7 +698,7 @@ namespace Ship
 
         public void CallJamTargetIsSelected(GenericShip targetShip, Action callback)
         {
-            if (OnJamTargetIsSelected != null) OnJamTargetIsSelected(targetShip);
+            OnJamTargetIsSelected?.Invoke(targetShip);
 
             Triggers.ResolveTriggers(TriggerTypes.OnJamTargetIsSelected, callback);
         }
@@ -691,16 +707,24 @@ namespace Ship
 
         public void CallRerollIsConfirmed(Action callback)
         {
-            if (OnRerollIsConfirmed != null) OnRerollIsConfirmed(this);
+            OnRerollIsConfirmed?.Invoke(this);
 
             Triggers.ResolveTriggers(TriggerTypes.OnRerollIsConfirmed, callback);
         }
 
         // Decloak
 
+        public void CallOnBeforeDecloak(Action callback)
+        {
+            OnBeforeDecloak?.Invoke();
+
+            Triggers.ResolveTriggers(TriggerTypes.OnBeforeDecloak, callback);
+        }
+
+
         public void CallDecloak(Action callback)
         {
-            if (OnDecloak != null) OnDecloak();
+            OnDecloak?.Invoke();
 
             Triggers.ResolveTriggers(TriggerTypes.OnDecloak, callback);
         }
@@ -709,7 +733,7 @@ namespace Ship
 
         public void CallSlam(Action callback)
         {
-            if (OnSlam != null) OnSlam();
+            OnSlam?.Invoke();
 
             Triggers.ResolveTriggers(TriggerTypes.OnSlam, callback);
         }
@@ -719,8 +743,6 @@ namespace Ship
             OnCheckActionComplexity?.Invoke(action, ref color);
             return color;
         }
-
-        // TODO: Added by sampson-matt, need to check difference against my CallOnCheckActionComplexity
 
         public ActionColor CallOnCheckActionColor(GenericAction action, ref ActionColor color)
         {
@@ -732,14 +754,15 @@ namespace Ship
 
         public List<ArcFacing> GetAvailableArcFacings()
         {
-            List<ArcFacing> availableArcFacings = new List<ArcFacing>()
+            List<ArcFacing> availableArcFacings = new()
             {
-                        ArcFacing.Front,
-                ArcFacing.Left, ArcFacing.Right,
-                        ArcFacing.Rear
+                ArcFacing.Front,
+                ArcFacing.Left,
+                ArcFacing.Right,
+                ArcFacing.Rear
             };
 
-            if (OnGetAvailableArcFacings != null) OnGetAvailableArcFacings(availableArcFacings);
+            OnGetAvailableArcFacings?.Invoke(availableArcFacings);
 
             return availableArcFacings;
         }
@@ -751,10 +774,10 @@ namespace Ship
             bool isDefaultFailOverwritten = false;
 
             if (action is CloakAction) isDefaultFailOverwritten = true;
-            if (OnActionIsReadyToBeFailed != null) OnActionIsReadyToBeFailed(action, failReasons, ref isDefaultFailOverwritten);
+            OnActionIsReadyToBeFailed?.Invoke(action, failReasons, ref isDefaultFailOverwritten);
 
             Triggers.ResolveTriggers(
-                TriggerTypes.OnActionIsReadyToBeFailed, 
+                TriggerTypes.OnActionIsReadyToBeFailed,
                 delegate
                 {
                     CallOnActionIsReallyFailed(action, isDefaultFailOverwritten, hasSecondChance);
@@ -793,7 +816,7 @@ namespace Ship
         {
             if (!isDefaultFailOverwritten)
             {
-                if (OnActionIsReallyFailed != null) OnActionIsReallyFailed(action);
+                OnActionIsReallyFailed?.Invoke(action);
 
                 Triggers.ResolveTriggers(
                     TriggerTypes.OnActionIsReallyFailed,
@@ -811,7 +834,7 @@ namespace Ship
 
         public void CallAfterModifyDefenseDiceStep(Action callback)
         {
-            if (OnAfterModifyDefenseDiceStep != null) OnAfterModifyDefenseDiceStep(this);
+            OnAfterModifyDefenseDiceStep?.Invoke(this);
 
             Triggers.ResolveTriggers(TriggerTypes.OnAfterModifyDefenseDiceStep, callback);
         }
@@ -825,7 +848,7 @@ namespace Ship
 
         public int GetRangeToShip(GenericShip ship)
         {
-            DistanceInfo distanceInfo = new DistanceInfo(ship, this);
+            DistanceInfo distanceInfo = new(ship, this);
             return distanceInfo.Range;
         }
 
@@ -858,7 +881,7 @@ namespace Ship
 
         public CoordinateActionData CallCheckCoordinateModeModification()
         {
-            CoordinateActionData coordinateActionData = new CoordinateActionData(this);
+            CoordinateActionData coordinateActionData = new(this);
             OnCheckCoordinateModeModification?.Invoke(ref coordinateActionData);
             return coordinateActionData;
         }
@@ -891,6 +914,10 @@ namespace Ship
             OnCheckCanPerformActionsWhileStressed?.Invoke(ref canPerformActionsWhileStressed);
             return canPerformActionsWhileStressed;
         }
-    }
 
+        public TokensManager GetTokens()
+        {
+            return this.Tokens;
+        }
+    }
 }

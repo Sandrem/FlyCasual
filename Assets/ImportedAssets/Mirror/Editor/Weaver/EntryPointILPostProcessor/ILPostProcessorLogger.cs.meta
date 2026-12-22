@@ -1,0 +1,10 @@
+﻿fileFormatVersion: 2
+guid: e7b56e7826664e34a415e4b70d958f2a
+timeCreated: 1629533154
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Editor/Weaver/EntryPointILPostProcessor/ILPostProcessorLogger.cs
+  uploadId: 670838

@@ -235,7 +235,10 @@ namespace Players
                     Selection.ActiveShip = (Combat.AttackStep == CombatStep.Attack) ? Combat.Defender : Combat.Attacker;
                     break;
                 case DiceModificationTimingType.CompareResults:
-                    Selection.ActiveShip = Combat.Attacker;
+                    // Both the attacker and the defender have their own step with this timing
+                    Selection.ActiveShip = ((Combat.DiceModifications.CurrentDiceModificationStep as DiceModificationStep).StepOwner == PlayerRole.Attacker)
+                        ? Combat.Attacker
+                        : Combat.Defender;
                     break;
                 default:
                     break;

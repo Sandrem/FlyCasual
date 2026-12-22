@@ -1,15 +1,9 @@
-﻿using ActionsList;
-using Editions;
-using Ship;
+﻿using Ship;
 using SubPhases;
-using System;
-using System.Collections;
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace Tokens
 {
-
     public class CloakToken : GenericToken
     {
         public CloakToken(GenericShip host) : base(host)
@@ -19,7 +13,6 @@ namespace Tokens
             TokenShape = TokenShapes.Square;
             PriorityUI = 50;
             Temporary = false;
-            Tooltip = "https://raw.githubusercontent.com/guidokessels/xwing-data/master/images/reference-cards/CloakAction.png";
         }
 
         public override void WhenAssigned()
@@ -56,15 +49,22 @@ namespace Tokens
 
         private void AskDecloak()
         {
-            Phases.StartTemporarySubPhaseOld(
-                "Decloak Decision",
-                typeof(DecloakDecisionSubPhase),
-                delegate
-                {
-                    Phases.FinishSubPhase(typeof(DecloakDecisionSubPhase));
-                    Triggers.FinishTrigger();
-                }
-            );
+            if (Selection.ThisShip.IsBombAlreadyDropped)
+            {
+                Triggers.FinishTrigger();
+            }
+            else
+            {
+                Phases.StartTemporarySubPhaseOld(
+                    "Decloak Decision",
+                    typeof(DecloakDecisionSubPhase),
+                    delegate
+                    {
+                        Phases.FinishSubPhase(typeof(DecloakDecisionSubPhase));
+                        Triggers.FinishTrigger();
+                    }
+                );
+            }
         }
 
         private void CannotAttackWhileCloaked(ref bool result, List<string> stringList)
@@ -81,9 +81,9 @@ namespace Tokens
             Host.OnSystemsAbilityActivation -= RegisterAskDecloak;
             Host.OnCheckSystemsAbilityActivation -= CheckDecloak;
 
+            Host.IsBombAlreadyDropped = true;
+
             Host.ToggleCloaked(false);
         }
-
     }
-
 }

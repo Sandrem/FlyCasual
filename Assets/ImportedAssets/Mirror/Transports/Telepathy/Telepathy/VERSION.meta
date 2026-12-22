@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: d942af06608be434dbeeaa58207d20bd
+DefaultImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Transports/Telepathy/Telepathy/VERSION
+  uploadId: 670838

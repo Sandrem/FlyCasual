@@ -1,7 +1,8 @@
-﻿using System.Collections;
+﻿using BoardTools;
+using SubPhases;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using SubPhases;
 namespace ActionsList
 {
 
@@ -13,6 +14,7 @@ namespace ActionsList
         {
             Name = "Barrel Roll";
         }
+        public ManeuverTemplate SelectedTemplate { get; set; }
 
         public override void ActionTake()
         {
@@ -35,7 +37,9 @@ namespace ActionsList
 
         public override void RevertActionOnFail(bool hasSecondChance = false)
         {
-            Phases.GoBack();
+            // The action is skipped right after this (see SecondEdition.ActionIsFailed), so don't resume the action decision:
+            // a forced action or an AI would queue a new decision command, which blocks all further commands once the action is skipped.
+            Phases.FinishSubPhase(Phases.CurrentSubPhase.GetType());
         }
 
     }

@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 5c434db044777d2439bae5a57d4e8ee7
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Transports/SimpleWeb/SimpleWeb/Server/WebSocketServer.cs
+  uploadId: 670838

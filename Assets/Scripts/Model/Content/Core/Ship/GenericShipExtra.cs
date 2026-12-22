@@ -1,25 +1,17 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using Mods;
-using ActionsList;
-using Upgrade;
+﻿using ActionsList;
 using Editions;
-using SquadBuilderNS;
-using Tokens;
-using System.Linq;
+using Mods;
 using Obstacles;
+using SquadBuilderNS;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Tokens;
+using UnityEngine;
+using Upgrade;
 
 namespace Ship
 {
-    public enum WingsPositions { Opened, Closed, None };
-
-    public interface IMovableWings
-    {
-        WingsPositions CurrentWingsPosition { get; set; }
-    }
-
     public partial class GenericShip
     {
         public Dictionary<Faction, Type> IconicPilots;
@@ -62,8 +54,8 @@ namespace Ship
 
         public GenericShip DockingHost;
 
-        public List<GenericShip> TwoTargetLocksOnDifferentTargetsAreAllowed = new List<GenericShip>();
-        public List<GenericShip> TwoTargetLocksOnSameTargetsAreAllowed = new List<GenericShip>();
+        public List<GenericShip> TwoTargetLocksOnDifferentTargetsAreAllowed = new();
+        public List<GenericShip> TwoTargetLocksOnSameTargetsAreAllowed = new();
 
 
         private string imageUrl;
@@ -78,6 +70,8 @@ namespace Ship
                 imageUrl = value;
             }
         }
+
+        public string ShipImageUrl { get; protected set; }
 
         public string ManeuversImageUrl { get; protected set; }
 
@@ -126,6 +120,8 @@ namespace Ship
 
         public event EventHandlerCheckRange OnCheckRange;
 
+        public event EventHandlerShipRefBool OnCheckIsFriendly;
+
         public event EventHandlerBool OnCheckForceRecurring;
 
         public event EventHandlerBool BeforeForceRecovers;
@@ -135,12 +131,12 @@ namespace Ship
 
         public bool IsStrained
         {
-            get { return Tokens.HasToken<StrainToken>(); }
+            get { return RulesList.StrainRule.CheckIsStrained(this); }
         }
 
         public bool IsDepleted
         {
-            get { return Tokens.HasToken<DepleteToken>(); }
+            get { return RulesList.DepleteRule.CheckIsDepleted(this); }
         }
 
         public bool IsReinforced
@@ -178,7 +174,7 @@ namespace Ship
 
         public void CallOnGameStart()
         {
-            if (OnGameStart != null) OnGameStart();
+            OnGameStart?.Invoke();
         }
 
         public bool CheckSystemsAbilityActivation()
@@ -198,46 +194,46 @@ namespace Ship
 
         public void CallOnShipIsPlaced(Action callback)
         {
-            if (OnShipIsPlaced != null) OnShipIsPlaced(this);
+            OnShipIsPlaced?.Invoke(this);
 
             Triggers.ResolveTriggers(TriggerTypes.OnShipIsPlaced, callback);
         }
 
         public void CallDiscardUpgrade(Action callBack)
         {
-            if (OnDiscardUpgrade != null) OnDiscardUpgrade();
-            if (OnDiscardUpgradeGlobal != null) OnDiscardUpgradeGlobal();
+            OnDiscardUpgrade?.Invoke();
+            OnDiscardUpgradeGlobal?.Invoke();
 
             Triggers.ResolveTriggers(TriggerTypes.OnDiscard, callBack);
         }
 
         public void CallFlipFaceUpUpgrade(Action callBack)
         {
-            if (OnFlipFaceUpUpgrade != null) OnFlipFaceUpUpgrade();
+            OnFlipFaceUpUpgrade?.Invoke();
 
             Triggers.ResolveTriggers(TriggerTypes.OnFlipFaceUp, callBack);
         }
 
         public void CallAfterDiscardUpgrade(GenericUpgrade discardedUpgrade, Action callBack)
         {
-            if (OnAfterDiscardUpgrade != null) OnAfterDiscardUpgrade(discardedUpgrade);
+            OnAfterDiscardUpgrade?.Invoke(discardedUpgrade);
 
             Triggers.ResolveTriggers(TriggerTypes.OnAfterDiscard, callBack);
         }
 
         public void CallAfterFlipFaceUpUpgrade(GenericUpgrade flippedFaceUpUpgrade, Action callBack)
         {
-            if (OnAfterFlipFaceUpUpgrade != null) OnAfterFlipFaceUpUpgrade(flippedFaceUpUpgrade);
+            OnAfterFlipFaceUpUpgrade?.Invoke(flippedFaceUpUpgrade);
 
             Triggers.ResolveTriggers(TriggerTypes.OnAfterFlipFaceUp, callBack);
         }
 
         public void CallOnAfterDualUpgradeSideSelected(GenericDualUpgrade upgrade)
         {
-            if (OnAfterDualCardSideSelected != null) OnAfterDualCardSideSelected(upgrade);
+            OnAfterDualCardSideSelected?.Invoke(upgrade);
         }
 
-        public List<GenericShip> DockedShips = new List<GenericShip>();
+        public List<GenericShip> DockedShips = new();
 
         public void ToggleDockedModel(GenericShip dockedShip, bool isVisible)
         {
@@ -279,7 +275,7 @@ namespace Ship
 
             if (RequiredMods.Count != 0)
             {
-                foreach (var modType in RequiredMods)
+                foreach (Type modType in RequiredMods)
                 {
                     if (!ModsManager.Mods[modType].IsAvailable()) return false;
                 }
@@ -290,37 +286,38 @@ namespace Ship
 
         public void CheckAITable()
         {
-            if (HotacManeuverTable != null)
-            {
-                HotacManeuverTable.Check(this.Maneuvers);
-            }
+            HotacManeuverTable?.Check(this.Maneuvers);
         }
 
         public void SetDockedName(bool isActive)
         {
             string dockedPosfix = " (Docked)";
+
             if (isActive)
             {
-                PilotName = PilotName + dockedPosfix;
+                PilotName += dockedPosfix;
             }
             else
             {
                 PilotName = PilotName.Replace(dockedPosfix, "");
             }
+
             Roster.UpdateShipStats(this);
         }
 
         public void SetInReserveName(bool isActive)
         {
             string dockedPosfix = " (In Reserve)";
+
             if (isActive)
             {
-                PilotName = PilotName + dockedPosfix;
+                PilotName += dockedPosfix;
             }
             else
             {
                 PilotName = PilotName.Replace(dockedPosfix, "");
             }
+
             Roster.UpdateShipStats(this);
         }
 
@@ -328,7 +325,7 @@ namespace Ship
 
         public void CallOnAiGetDiceModificationPriority(GenericAction diceModification, ref int priority)
         {
-            if (OnAiGetDiceModificationPriority != null) OnAiGetDiceModificationPriority(diceModification, ref priority);
+            OnAiGetDiceModificationPriority?.Invoke(diceModification, ref priority);
         }
 
         public bool CheckCanReleaseDockedShipRegular()
@@ -340,7 +337,7 @@ namespace Ship
 
         public void CallOffTheBoard(ref bool shouldDestroyShip, Direction direction)
         {
-            if (OnOffTheBoard != null) OnOffTheBoard(ref shouldDestroyShip, direction);
+            OnOffTheBoard?.Invoke(ref shouldDestroyShip, direction);
         }
 
         public event EventHandlerShipRefInt OnModifyAIStressPriority;
@@ -363,10 +360,9 @@ namespace Ship
              * -100 - Stress is really bad for this ship, avoid at all cost!
              */
 
-            var blueManeuverCount = this.Maneuvers.Values.Count(m => m == Movement.MovementComplexity.Easy);
-            var result = -50 + blueManeuverCount; 
+            int result = -50 + this.Maneuvers.Values.Count(m => m == Movement.MovementComplexity.Easy);
 
-            if (OnModifyAIStressPriority != null) OnModifyAIStressPriority(this, ref result);
+            OnModifyAIStressPriority?.Invoke(this, ref result);
 
             return result;
         }
@@ -375,50 +371,56 @@ namespace Ship
 
         public void CallOnPreInstallUpgrade(GenericUpgrade upgrade)
         {
-            if (OnPreInstallUpgrade != null) OnPreInstallUpgrade(upgrade);
+            OnPreInstallUpgrade?.Invoke(upgrade);
         }
 
         public void CallOnRemovePreInstallUpgrade(GenericUpgrade upgrade)
         {
-            if (OnRemovePreInstallUpgrade != null) OnRemovePreInstallUpgrade(upgrade);
+            OnRemovePreInstallUpgrade?.Invoke(upgrade);
         }
 
         // Setup filters
 
         public void CallOnSetupSelected()
         {
-            if (OnSetupSelected != null) OnSetupSelected(this);
-            if (OnSetupSelectedGlobal != null) OnSetupSelectedGlobal(this);
+            OnSetupSelected?.Invoke(this);
+            OnSetupSelectedGlobal?.Invoke(this);
         }
 
         public void CallOnSetupPlaced()
         {
-            if (OnSetupPlaced != null) OnSetupPlaced(this);
-            if (OnSetupPlacedGlobal != null) OnSetupPlacedGlobal(this);
+            OnSetupPlaced?.Invoke(this);
+            OnSetupPlacedGlobal?.Invoke(this);
         }
 
         // Arcs and distance override
 
         public void CallOnBullseyeArcCheck(GenericShip anotherShip, ref bool result)
         {
-            if (OnBullseyeArcCheck != null) OnBullseyeArcCheck(anotherShip, ref result);
+            OnBullseyeArcCheck?.Invoke(anotherShip, ref result);
         }
 
         public bool CallOnCheckRange(GenericShip anotherShip, int minRange, int maxRange, BoardTools.RangeCheckReason reason, bool isInRange)
         {
-            if (OnCheckRange != null) OnCheckRange(anotherShip, minRange, maxRange, reason, ref isInRange);
+            OnCheckRange?.Invoke(anotherShip, minRange, maxRange, reason, ref isInRange);
             return isInRange;
+        }
+
+        public bool CallOnCheckIsFriendly(GenericShip anotherShip, bool isFriendly)
+        {
+            OnCheckIsFriendly?.Invoke(anotherShip, ref isFriendly);
+            return isFriendly;
         }
 
         public bool CallBeforeForceRecovers(ref bool doesRecover)
         {
-            if (BeforeForceRecovers != null) BeforeForceRecovers(ref doesRecover);
+            BeforeForceRecovers?.Invoke(ref doesRecover);
             return doesRecover;
         }
 
         public bool CallBeforeChargeRecovers(ref bool doesRecover)
         {
-            if (BeforeChargeRecovers != null) BeforeChargeRecovers(ref doesRecover);
+            BeforeChargeRecovers?.Invoke(ref doesRecover);
             return doesRecover;
         }
 
@@ -433,7 +435,7 @@ namespace Ship
 
         public Vector2 GetDockingRange(GenericShip carrier)
         {
-            Vector2 dockingRange = new Vector2(0, 0);
+            Vector2 dockingRange = new(0, 0);
             OnGetDockingRange?.Invoke(carrier, ref dockingRange);
             return dockingRange;
         }
@@ -474,5 +476,4 @@ namespace Ship
             return canUseForceNow;
         }
     }
-
 }

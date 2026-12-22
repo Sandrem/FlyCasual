@@ -1,6 +1,15 @@
-# Fly Casual
+# Fly Casual 2.5 UO
+Fly Casual 2.5 UO is a fork of Sandrem's original Fly Casual, intended to update points, include bugfixes, and additional gameplay mechanics as they are released by AMG and XWA.
 
-Fly Casual is a fan-made ["Star Wars: X-Wing Miniatures Game"](https://www.fantasyflightgames.com/en/products/x-wing) simulator.
+App Features:
+* Points updated to final AMG November 2024 release documents
+* Includes XWA R2 Point Specification
+* Bug fixes
+* Online gameplay
+* Additional pilots and features
+
+# What is Fly Casual
+Fly Casual is a fan-made simulator for the ["Star Wars: X-Wing Miniatures Game"](https://www.fantasyflightgames.com/en/products/x-wing), maintained by [Atomic Mass Games](https://www.atomicmassgames.com/xwing-docs/).
 
 Features:
 * Available platforms: Windows, Mac, Linux, Android.
@@ -19,16 +28,13 @@ Features:
 
 Notes:
 * This game is in development. Not all rules and content are present. Online multiplayer is not stable.
-* If you encounter a bug - please [report it](https://github.com/Sandrem/FlyCasual/issues) (don't forget to provide a screenshot and description of how to reproduce the bug)
+* If you encounter a bug - please [report it](https://github.com/Baledin/FlyCasual/issues) (don't forget to provide a screenshot and description of how to reproduce the bug)
 * Tutorial is not included. If you don't know how to play the game, see [official tutorial](https://www.youtube.com/watch?v=PuhwSma960Y).
-* Code is open-source. If you want to help in development (programming, 3d-models, 2d-art, UI etc), contact me on [reddit](https://www.reddit.com/user/Sandrem_FlyCasual/) or [FFG forum](https://community.fantasyflightgames.com/profile/263695-sandrem/). Also some information about the code is present in [WIKI](https://github.com/Sandrem/FlyCasual/wiki/Developer-Support)
-* Please, don't forget to buy real models by FFG and play in real-life tournaments.
+* Code is open-source. If you want to help in development (programming, 3d-models, 2d-art, UI etc), contact me on [reddit](https://www.reddit.com/user/BaledinRed/) or [Discord](https://discord.gg/2GyxSg83UQ).
+* Please, don't forget to buy real models by FFG/AMG and play in real-life tournaments.
+* Special shout out to [Sandrem](https://github.com/Sandrem), on whom made this work possible; and to [PhilPursglove](https://github.com/philpursglove) for lending assistance in updating code, resolving bugs, and testing everything thoroughly!
 
 Links:
-* [Download](https://github.com/Sandrem/FlyCasual/releases)
-* [Youtube channel](https://www.youtube.com/channel/UCr1mWwQIDZ_CbE6a9iol24A/videos)
-* [Discord channel (to find opponents for internet multiplayer mode)](https://discord.gg/23GGua3)
-* [Topic on FFG forum](https://community.fantasyflightgames.com/topic/267459-fly-casual-x-wing-simulator/)
-* [Patreon for donations](https://www.patreon.com/Sandrem)
+* [Download](https://github.com/Baledin/FlyCasual/releases)
 
 "Star Wars: X-Wing Miniatures Game" is a trademark of Fantasy Flight Games. This game is not endorsed by Fantasy Flight Games, Lucasfilm Ltd. or Twentieth Century Fox and is intended for entertainment only. Star Wars, the Star Wars logo, all names and pictures of Star Wars characters, vehicles and other Star Wars related items are registered trademarks and/or copyrights of Lucasfilm Ltd., or their respective trademark and copyright holders. This game is not-for-profit and is only intended for use by fans of the game line.

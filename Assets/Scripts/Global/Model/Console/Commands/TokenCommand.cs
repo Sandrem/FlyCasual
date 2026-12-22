@@ -1,15 +1,15 @@
-﻿using Ship;
+﻿using Players;
+using Ship;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using Tokens;
 
 namespace CommandsList
 {
     public class TokenCommand : GenericCommand
     {
-        private Dictionary<string, Type> StringToType = new Dictionary<string, Type>()
+        private readonly Dictionary<string, Type> StringToType = new()
         {
             { "focus",          typeof(FocusToken)          },
             { "evade",          typeof(EvadeToken)          },
@@ -27,13 +27,14 @@ namespace CommandsList
             { "charge",         typeof(ChargeToken)         },
             { "strain",         typeof(StrainToken)         },
             { "deplete",        typeof(DepleteToken)        },
+            { "disarm",         typeof(WeaponsDisabledToken)}
         };
 
         public TokenCommand()
         {
             Keyword = "token";
-            Description =   "token assign id:<shipId> type:<type> [target:<targetShipId>]- assing token to ship\n" +
-                            "where type: focus, evade, stress, targetlock, ion, tractorbeam, jam, reinforceaft, reinforcefore, cloak, energy, calculate, force, charge, strain, deplete\n" +
+            Description = "token assign id:<shipId> type:<type> [target:<targetShipId>]\n" +
+                            "Assign token to ship where type: focus, evade, stress, targetlock, ion, tractorbeam, jam, reinforceaft, reinforcefore, cloak, energy, calculate, force, charge, strain, deplete, disarm\n" +
                             "(target is used only for targetlock type)";
 
             Console.AddAvailableCommand(this);
@@ -98,12 +99,22 @@ namespace CommandsList
                 else if (tokenType == typeof(TractorBeamToken))
                 {
                     GenericShip targetShip = Roster.AllUnits.FirstOrDefault(n => n.Key == "ShipId:" + targetShipId).Value;
-                    TractorBeamToken token = new TractorBeamToken(ship, targetShip.Owner);
+                    TractorBeamToken token = new(ship, targetShip.Owner);
                     ship.Tokens.AssignToken(token, ShowMessage);
                 }
                 else
                 {
-                    GenericToken token = (GenericToken)System.Activator.CreateInstance(tokenType, ship);
+                    GenericToken token;
+                    if (tokenType == typeof(JamToken))
+                    {
+                        GenericPlayer assigner = ship.Owner == Roster.Player1 ? Roster.Player2 : Roster.Player1;
+                        token = (GenericToken)Activator.CreateInstance(tokenType, ship, assigner);
+                    }
+                    else
+                    {
+                        token = (GenericToken)Activator.CreateInstance(tokenType, ship);
+                    }
+
                     ship.Tokens.AssignToken(token, ShowMessage);
                 }
             }

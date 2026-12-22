@@ -1,10 +1,8 @@
-﻿using System;
+﻿using DamageDeckCardSE;
+using Ship;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using DamageDeckCardSE;
-using Ship;
-using Players;
 
 namespace CommandsList
 {
@@ -12,28 +10,28 @@ namespace CommandsList
     {
         private Dictionary<string, Type> stringToType = new Dictionary<string, Type>()
         {
-            { "blindedpilot",       typeof(DamageDeckCardSE.BlindedPilot)        },
-            { "consolefire",        typeof(DamageDeckCardSE.ConsoleFire)         },
-            { "damagedengine",      typeof(DamageDeckCardSE.DamagedEngine)       },
-            { "damagedsensorarray", typeof(DamageDeckCardSE.DamagedSensorArray)  },            
-            { "directhit",          typeof(DamageDeckCardSE.DirectHit)           },
-            { "disabledpowerregulator", typeof(DamageDeckCardSE.DisabledPowerRegulator)},
-            { "fuelleak",           typeof(DamageDeckCardSE.FuelLeak)            },
-            { "hullbreach",         typeof(DamageDeckCardSE.HullBreach)          },
-            { "loosestabilizer",    typeof(DamageDeckCardSE.LooseStabilizer)     },
-            { "panickedpilot",      typeof(DamageDeckCardSE.PanickedPilot)       },
-            { "structuraldamage",   typeof(DamageDeckCardSE.StructuralDamage)    },
-            { "stunnedpilot",       typeof(DamageDeckCardSE.StunnedPilot)        },            
-            { "weaponsfailure",     typeof(DamageDeckCardSE.WeaponsFailure)      },
-            { "woundedpilot",       typeof(DamageDeckCardSE.WoundedPilot)        }
+            { "blindedpilot",       typeof(BlindedPilot)        },
+            { "consolefire",        typeof(ConsoleFire)         },
+            { "damagedengine",      typeof(DamagedEngine)       },
+            { "damagedsensorarray", typeof(DamagedSensorArray)  },
+            { "directhit",          typeof(DirectHit)           },
+            { "disabledpowerregulator", typeof(DisabledPowerRegulator)},
+            { "fuelleak",           typeof(FuelLeak)            },
+            { "hullbreach",         typeof(HullBreach)          },
+            { "loosestabilizer",    typeof(LooseStabilizer)     },
+            { "panickedpilot",      typeof(PanickedPilot)       },
+            { "structuraldamage",   typeof(StructuralDamage)    },
+            { "stunnedpilot",       typeof(StunnedPilot)        },
+            { "weaponsfailure",     typeof(WeaponsFailure)      },
+            { "woundedpilot",       typeof(WoundedPilot)        }
         };
 
         public CritCardCommand()
         {
             Keyword = "faceupcrit";
-            var critList = stringToType.Keys.ToArray();
-            var critListString = string.Join(", ", critList);
-            Description =   "Deals faceup damage card to ship\n" +
+            string[] critList = stringToType.Keys.ToArray();
+            string critListString = string.Join(", ", critList);
+            Description = "Deals faceup damage card to ship\n" +
                             "faceupcrit id:<shipId> type:<critCardName>\n" +
                             "where critcardname: " + critListString;
 
@@ -49,15 +47,19 @@ namespace CommandsList
             string typeString = (parameters.ContainsKey("type")) ? parameters["type"] : null;
             if (typeString != null)
             {
-                if (stringToType.ContainsKey(typeString)) critType = stringToType[typeString];
+                stringToType.TryGetValue(typeString.ToLower(), out critType);
             }
 
-            if (shipId != -1 && typeString != null)
+            if (shipId != -1 && critType != null)
             {
                 RegisterDealFaceupCrit(shipId, critType);
             }
             else
             {
+                if (typeString != null && critType == null)
+                {
+                    Console.Write($"Unknown damage card type: {typeString}", color: "red");
+                }
                 ShowHelp();
             }
         }
@@ -102,6 +104,5 @@ namespace CommandsList
         {
             Console.Write("FaceupCrit command is resolved", true);
         }
-
     }
 }

@@ -55,6 +55,8 @@ obj
 Temp
 MAC.app
 Logs
+**/TextMesh Pro/
+**/TextMesh Pro.meta
 
 # Visual Studio 2015 cache directory
 /.vs/
@@ -70,6 +72,7 @@ ExportedObj/
 *.csproj
 *.unityproj
 *.sln
+*.slnx
 *.suo
 *.tmp
 *.user
@@ -81,3 +84,6 @@ ExportedObj/
 
 /.collabignore
 /UserSettings
+Assets/Editor/
+Assets/Editor.meta
+.utmp/

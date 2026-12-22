@@ -1,0 +1,10 @@
+﻿fileFormatVersion: 2
+guid: 47026732f0fa475c94bd1dd41f1de559
+timeCreated: 1629379868
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Editor/Weaver/EntryPoint/CompilationFinishedLogger.cs
+  uploadId: 670838

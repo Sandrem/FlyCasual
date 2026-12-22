@@ -3,6 +3,7 @@
     public enum Tags
     {
         AWing,
+        BadBatch,
         BountyHunter,
         BWing,
         Clone,

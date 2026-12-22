@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: a5b95294cc4ec4b15aacba57531c7985
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Transports/Telepathy/Telepathy/Client.cs
+  uploadId: 670838

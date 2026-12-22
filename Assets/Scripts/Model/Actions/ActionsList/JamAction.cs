@@ -1,18 +1,13 @@
-﻿using RulesList;
-using Ship;
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using UnityEngine;
-using Tokens;
-using Editions;
+﻿using Actions;
 using ActionsList;
-using Actions;
+using Editions;
+using Ship;
 using SubPhases;
+using System.Linq;
+using Tokens;
 
 namespace ActionsList
 {
-
     public class JamAction : GenericAction
     {
         public JamAction()
@@ -42,14 +37,11 @@ namespace ActionsList
                 Phases.GoBack();
             }
         }
-
     }
-
 }
 
 namespace SubPhases
 {
-
     public class JamTargetSubPhase : SelectShipSubPhase
     {
         public override void Prepare()
@@ -98,6 +90,7 @@ namespace SubPhases
         {
             bool result = false;
             if (Rules.Jam.JamIsAllowed(Selection.ThisShip, ship)) result = true;
+            ship.CallActionTargetIsAllowed(HostAction, ref result);
             return result;
         }
 
@@ -108,22 +101,23 @@ namespace SubPhases
 
         private void PerformJamEffect()
         {
-            var jammingShip = Selection.ThisShip;
-            var targetShip = TargetShip;
-                        
+            GenericShip jammingShip = Selection.ThisShip;
+            GenericShip targetShip = TargetShip;
+
             Triggers.RegisterTrigger(
                 new Trigger()
                 {
                     Name = "Jam",
                     TriggerOwner = Selection.ThisShip.Owner.PlayerNo,
                     TriggerType = TriggerTypes.OnTokenIsAssigned,
-                    EventHandler = (s,e)=>AssignJamToken(targetShip, jammingShip)
+                    EventHandler = (s, e) => AssignJamToken(targetShip, jammingShip)
                 }
             );
 
             MovementTemplates.ReturnRangeRuler();
 
-            Triggers.ResolveTriggers(TriggerTypes.OnTokenIsAssigned, delegate {
+            Triggers.ResolveTriggers(TriggerTypes.OnTokenIsAssigned, delegate
+            {
                 Selection.ThisShip = jammingShip;
                 Phases.FinishSubPhase(typeof(JamTargetSubPhase));
                 CallBack();
@@ -135,10 +129,6 @@ namespace SubPhases
             targetShip.Tokens.AssignToken(new JamToken(targetShip, jammingShip.Owner), Triggers.FinishTrigger);
         }
 
-        public override void RevertSubPhase()
-        {
-
-        }
+        public override void RevertSubPhase() { }
     }
-
 }

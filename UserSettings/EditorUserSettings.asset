@@ -6,9 +6,15 @@ EditorUserSettings:
   serializedVersion: 4
   m_ConfigSettings:
     RecentlyUsedSceneGuid-0:
-      value: 5004055751025a095856547348265c4417154f28752974677e2d4d6ab7b8653c
+      value: 5b0155510700510b550c587111260d4443151b782f717133287a1e35e1b0656f
       flags: 0
     RecentlyUsedSceneGuid-1:
+      value: 5004055751025a095856547348265c4417154f28752974677e2d4d6ab7b8653c
+      flags: 0
+    RecentlyUsedSceneGuid-2:
+      value: 05065550560d5b0b0f5a0e7513760a44424e4a72797f7f652928196be1b86560
+      flags: 0
+    RecentlyUsedSceneGuid-3:
       value: 5a09065256515e0d5d0a5b7148260c4446154e297c2923322f7f1c63e6b53039
       flags: 0
     RecentlyUsedScenePath-0:
@@ -35,3 +41,4 @@ EditorUserSettings:
   m_VCOtherOverlayIcons: 1
   m_VCAllowAsyncUpdate: 1
   m_ArtifactGarbageCollection: 1
+  m_CompressAssetsOnImport: 1

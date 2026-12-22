@@ -1,0 +1,44 @@
+name: Sync dev into open PRs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  pull-requests: write
+  contents: write
+
+jobs:
+  update-prs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update open PR branches
+        uses: actions/github-script@v8
+        with:
+          script: |
+            // Read every page: a single request returns 30 PRs at most by default
+            const pulls = await github.paginate(github.rest.pulls.list, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              base: 'development',
+              per_page: 100
+            });
+
+            for (const pr of pulls) {
+              // Skip PRs from forks for security/permissions reasons
+              if (pr.head.repo.full_name !== context.payload.repository.full_name) {
+                console.log(`Skipping PR #${pr.number} (from fork)`);
+                continue;
+              }
+
+              try {
+                await github.rest.pulls.updateBranch({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: pr.number
+                });
+                console.log(`Successfully updated PR #${pr.number}`);
+              } catch (error) {
+                console.log(`Failed to update PR #${pr.number} (likely merge conflict): ${error.message}`);
+              }
+            }

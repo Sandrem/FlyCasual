@@ -4,7 +4,6 @@ using Ship;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using UnityEngine;
 
 namespace Obstacles
@@ -58,14 +57,27 @@ namespace Obstacles
                         "yt2400debris" + i
                     )
                 );
-            }
 
-            for (int i = 0; i < 3; i++)
-            {
                 Instance.AllPossibleObstacles.Add(
                     new Debris(
                         "VT49 Debris " + i,
                         "vt49decimatordebris" + i
+                    )
+                );
+            }
+            for (int i = 1; i <= 3; i++)
+            {
+                Instance.AllPossibleObstacles.Add(
+                    new Asteroid(
+                        $"Pride of Mandalore Rock {i}",
+                        $"pomasteroid{i}"
+                    )
+                );
+
+                Instance.AllPossibleObstacles.Add(
+                    new Debris(
+                        $"Pride of Mandalore Debris {i}",
+                        $"pomdebris{i}"
                     )
                 );
             }
@@ -83,9 +95,9 @@ namespace Obstacles
             Instance.AllPossibleObstacles = Instance.AllPossibleObstacles.OrderBy(n => n.Name).ToList();
         }
 
-        public static void AddObstacle(Debris looseCargo)
+        public static void AddObstacle(GenericObstacle obstacle)
         {
-            Instance.ChosenObstacles.Add(looseCargo);
+            Instance.ChosenObstacles.Add(obstacle);
         }
 
         public static GenericObstacle GenerateObstacle(string shortName, PlayerNo playerNo)
@@ -95,7 +107,7 @@ namespace Obstacles
                 prefab.GetType(),
                 new object[] { prefab.Name, prefab.ShortName }
             );
-            Instance.ChosenObstacles.Add(newObstacle);            
+            Instance.ChosenObstacles.Add(newObstacle);
             return newObstacle;
         }
 
@@ -106,7 +118,10 @@ namespace Obstacles
 
         public static GenericObstacle GetPossibleObstacle(string obstacleShortName)
         {
-            obstacleShortName = obstacleShortName.Replace("vt49debris", "vt49decimatordebris"); // Pre 1.4
+            obstacleShortName = 
+                obstacleShortName.Replace("vt49debris", "vt49decimatordebris") // Pre 1.4
+                    .Replace("prideofmandalorerock", "pomasteroid") // Fix loading of old Pride of Mandalore obstacles
+                    .Replace("pomasteroid0", "pomasteroid3"); // Fix loading of old Pride of Mandalore obstacles
             return Instance.AllPossibleObstacles.First(n => n.ShortName == obstacleShortName);
         }
 

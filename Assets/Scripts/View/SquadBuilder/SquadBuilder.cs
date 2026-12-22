@@ -1,11 +1,10 @@
-﻿using Players;
+﻿using Editions;
+using Players;
+using Ship;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using Upgrade;
-using Ship;
-using Editions;
-using System;
 
 namespace SquadBuilderNS
 {
@@ -66,7 +65,7 @@ namespace SquadBuilderNS
         {
             Text targetText = GameObject.Find("UI/Panels/" + panelName + "/ControlsPanel/SquadCostText").GetComponent<Text>();
             targetText.text = Global.SquadBuilder.CurrentSquad.Points.ToString() + " / " + Edition.Current.MaxPoints;
-            targetText.color = (Global.SquadBuilder.CurrentSquad.Points > Edition.Current.MaxPoints) ? new Color(1, 0, 0, 200f/255f) : new Color(0, 0, 0, 200f / 255f);
+            targetText.color = (Global.SquadBuilder.CurrentSquad.Points > Edition.Current.MaxPoints) ? new Color(1, 0, 0, 200f / 255f) : new Color(0, 0, 0, 200f / 255f);
         }
 
         public void UpdateClearButtonVisibility(GenericShip ship)
@@ -181,7 +180,8 @@ namespace SquadBuilderNS
 
         public void ShowFactionsImages()
         {
-            List<string> panelNames = new List<string>() { "FactionPanelsFirstEdition", "FactionPanelsSecondEdition" };
+            List<string> panelNames = new () { "FactionPanelsFirstEdition", "FactionPanelsSecondEdition" };
+
             foreach (string panelName in panelNames)
             {
                 GameObject.Find("UI/Panels/SelectFactionPanel/Panel").transform.Find(panelName).gameObject.SetActive(false);
@@ -201,12 +201,12 @@ namespace SquadBuilderNS
 
         public void ShowCurrentFormat()
         {
-            GameObject.Find("UI/Panels/SelectFactionPanel/BottomPanel/FormatButton/Text").GetComponent<Text>().text = Options.Format;
+            GameObject.Find("UI/Panels/SelectFactionPanel/BottomPanel/FormatButton/Text").GetComponent<Text>().text = Options.GetFormatAsString(Global.SquadBuilder.SquadLists[PlayerNo.Player1].Format);
         }
 
         private void ShowLoadingContentStub(string panelType)
         {
-            GameObject noContentText = GameObject.Find("UI/Panels/Select" + panelType +"Panel").transform.Find("NoContentText")?.gameObject;
+            GameObject noContentText = GameObject.Find("UI/Panels/Select" + panelType + "Panel").transform.Find("NoContentText")?.gameObject;
             if (noContentText != null) noContentText.SetActive(false);
 
             GameObject loadingText = GameObject.Find("UI/Panels/Select" + panelType + "Panel").transform.Find("LoadingText").gameObject;
@@ -266,7 +266,7 @@ namespace SquadBuilderNS
         public void RemoveInstalledUpgrade(UpgradeSlot slot, GenericUpgrade upgrade)
         {
             slot.RemovePreInstallUpgrade();
-            // check if upgrade is multi-slotted
+            // TODO: check if upgrade is multi-slotted
             ShowPilotWithSlots();
         }
 

@@ -1,0 +1,10 @@
+fileFormatVersion: 2
+guid: 9163d963b36b4e389318f312bfd8e488
+timeCreated: 1691485295
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Core/Threading/ConcurrentNetworkWriterPooled.cs
+  uploadId: 670838

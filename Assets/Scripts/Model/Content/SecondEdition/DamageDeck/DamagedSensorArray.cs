@@ -1,20 +1,16 @@
 ﻿using ActionsList;
 using Ship;
 using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
 
 namespace DamageDeckCardSE
 {
-
     public class DamagedSensorArray : GenericDamageCard
     {
         public DamagedSensorArray()
         {
             Name = "Damaged Sensor Array";
             Type = CriticalCardType.Ship;
-            ImageUrl = "https://i.imgur.com/CjBmc82.png";
+            ImageUrl = "DamageCards/DamagedSensorArray";
         }
 
         public override void ApplyEffect(object sender, EventArgs e)
@@ -22,7 +18,7 @@ namespace DamageDeckCardSE
             Host.OnTryAddAction += OnlyCancelCritActionsOrFocus;
             Host.OnGenerateActions += CallAddCancelCritAction;
 
-            Host.Tokens.AssignCondition(typeof(Tokens.DamagedSensorArraySECritToken));
+            Host.Tokens.AssignCondition(typeof(Tokens.DamagedSensorArrayCritToken));
             Triggers.FinishTrigger();
         }
 
@@ -30,8 +26,8 @@ namespace DamageDeckCardSE
         {
             base.DiscardEffect();
 
-            Messages.ShowInfo("Damaged Sensor Array has been repaired,  " + Host.PilotInfo.PilotName + " can perform actions as usual");
-            Host.Tokens.RemoveCondition(typeof(Tokens.DamagedSensorArraySECritToken));
+            Messages.ShowInfo($"{Name} has been repaired, {Host.PilotInfo.PilotName} can perform actions as usual");
+            Host.Tokens.RemoveCondition(typeof(Tokens.DamagedSensorArrayCritToken));
 
             Host.OnTryAddAction -= OnlyCancelCritActionsOrFocus;
             Host.OnGenerateActions -= CallAddCancelCritAction;
@@ -44,18 +40,16 @@ namespace DamageDeckCardSE
                 result = false;
             }
         }
-
     }
-
 }
 
 namespace Tokens
 {
-    public class DamagedSensorArraySECritToken : CritToken
+    public class DamagedSensorArrayCritToken : CritToken
     {
-        public DamagedSensorArraySECritToken(GenericShip host) : base(host)
+        public DamagedSensorArrayCritToken(GenericShip host) : base(host)
         {
-            Tooltip = "https://i.imgur.com/CjBmc82.png";
+            Tooltip = "DamageCards/DamagedSensorArray";
         }
     }
 }

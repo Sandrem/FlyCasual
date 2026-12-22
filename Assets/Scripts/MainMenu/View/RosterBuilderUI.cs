@@ -1,10 +1,11 @@
-﻿using System;
+﻿using Players;
+using SquadBuilderNS;
+using System;
 using UnityEngine;
 using UnityEngine.UI;
-using Players;
 
-public class RosterBuilderUI : MonoBehaviour {
-
+public class RosterBuilderUI : MonoBehaviour
+{
     public void CopyToClipboard()
     {
         GUIUtility.systemCopyBuffer = GameObject.Find("UI/Panels/ImportExportPanel/Content/InputField").GetComponent<InputField>().text;
@@ -26,7 +27,7 @@ public class RosterBuilderUI : MonoBehaviour {
 
     public void SetCurrentPlayerFactionAndNext(string factionText)
     {
-        Faction faction = (Faction) Enum.Parse(typeof(Faction), factionText);
+        Faction faction = (Faction)Enum.Parse(typeof(Faction), factionText);
         Global.SquadBuilder.CurrentSquad.SquadFaction = faction;
 
         Global.SquadBuilder.View.ReturnToSquadBuilder();
@@ -66,7 +67,14 @@ public class RosterBuilderUI : MonoBehaviour {
     public void NextPlayerRandomAi()
     {
         Global.SquadBuilder.View.SetRandomAiSquad();
-        StartBattle();
+        if(Global.SquadBuilder.CurrentSquad.IsValid)
+        {
+            StartBattle();
+        }
+        else
+        {
+            Messages.ShowError("Squadrons for AI aren't found");
+        }
     }
 
     public void FactionSelectionBackIsPressed()
@@ -190,8 +198,32 @@ public class RosterBuilderUI : MonoBehaviour {
 
     public void ToggleFormat()
     {
-        Options.Format = (Options.Format == "Standard") ? "Extended" : "Standard";
+        if (Global.SquadBuilder.CurrentPlayer != PlayerNo.Player1) return;
+
+        switch (Options.Format)
+        {
+            case "Standard":
+            case "AMG Standard":
+                Options.Format = "AMG Extended";
+                MainMenu.SetEdition("SecondEdition");
+                break;
+            case "Extended":
+            case "AMG Extended":
+                Options.Format = "XWA";
+                MainMenu.SetEdition("XWAEdition");
+                break;
+            case "XWA":
+            default:
+                Options.Format = "AMG Standard";
+                MainMenu.SetEdition("SecondEdition");
+                break;
+        }
+
         Options.ChangeParameterValue("Format", Options.Format);
+
+        SquadLists squads = Global.SquadBuilder.SquadLists;
+        squads[PlayerNo.Player1].Format = Options.ListFormat;
+        squads[PlayerNo.Player2].Format = Options.ListFormat;
 
         Global.SquadBuilder.View.ShowCurrentFormat();
     }

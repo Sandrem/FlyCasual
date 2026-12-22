@@ -1,9 +1,8 @@
-﻿using System;
-using System.Linq;
-using System.Collections;
+﻿using SubPhases;
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
-using SubPhases;
 
 public enum TriggerTypes
 {
@@ -58,9 +57,11 @@ public enum TriggerTypes
     OnCoordinateTargetIsSelected,
     OnCoordinateMultiTargetsAreSelected,
     OnJamTargetIsSelected,
+    OnProtectTargetIsSelected,
     OnTargetLockIsAcquired,
     OnRerollIsConfirmed,
     OnDieResultIsSpent,
+    OnBeforeDecloak,
     OnDecloak,
     OnSlam,
 
@@ -72,6 +73,7 @@ public enum TriggerTypes
     OnShotHit,
     OnTryDamagePrevention,
     OnAfterNeutralizeResults,
+    OnAfterNeutralizeResultsAttacker,
     OnAttackHit,
     OnAttackMissed,
     OnAttackFinish,
@@ -86,10 +88,12 @@ public enum TriggerTypes
     OnDamageCardSeverityIsChecked,
     OnDamageCardIsDealt,
     OnFaceupCritCardReadyToBeDealt,
-    OnFaceupCritCardReadyToBeDealtUI,
+    OnFaceupCritCardRevealed,
     OnFaceupCritCardIsDealt,
     OnSelectDamageCardToExpose,
     OnFaceupDamageCardIsRepaired,
+    OnFacedownDamageCardIsRepaired,
+    OnShipIsDestroyedCheck,
     OnShipIsDestroyed,
     OnShipIsReadyToBeRemoved,
     OnShipIsRemoved,
@@ -111,12 +115,19 @@ public enum TriggerTypes
     OnSystemsAbilityActivation,
     OnForceTokensAreSpent,
 
+    BeforeBombWillBeDropped,
     OnBombWillBeDropped,
     OnBombWasDropped,
     OnBombWasLaunched,
+    OnRemoteWasDropped,
+    OnRemoteWasLaunched,
     OnCheckDropOfSecondDevice,
 
-    OnUndockingFinish
+    OnUndockingFinish,
+
+    OnRedTokenGainedFromOverlappingObstacle,
+
+    OnArcForShotSelection
 }
 
 public class Trigger
@@ -131,6 +142,8 @@ public class Trigger
 
     public bool IsCurrent;
 
+    public bool IsPriority;
+
     public void Fire()
     {
         IsCurrent = true;
@@ -140,12 +153,12 @@ public class Trigger
 
 public class StackLevel
 {
-    private List<Trigger> triggers = new List<Trigger>();
+    private readonly List<Trigger> triggers = new();
     public int level;
     public bool IsActive;
     public Action CallBack;
     public TriggerTypes TriggerType { get; private set; }
-    
+
     public StackLevel(TriggerTypes triggerType)
     {
         TriggerType = triggerType;
@@ -191,7 +204,6 @@ public class StackLevel
     {
         return triggers.Where(n => n.IsCurrent).First();
     }
-
 }
 
 public static partial class Triggers
@@ -242,9 +254,13 @@ public static partial class Triggers
             if (currentTriggersList.Count != 0)
             {
                 currentLevel.IsActive = true;
-                if ((currentTriggersList.Count == 1) || (IsAllSkippable(currentTriggersList)))
+                if (currentTriggersList.Count == 1 || IsAllSkippable(currentTriggersList))
                 {
                     FireTrigger(currentTriggersList[0]);
+                }
+                else if (currentTriggersList.Count(n => n.IsPriority) > 0)
+                {
+                    FireTrigger(currentTriggersList.FirstOrDefault(n => n.IsPriority));
                 }
                 else
                 {
@@ -257,7 +273,6 @@ public static partial class Triggers
                 DoCallBack();
             }
         }
-        
     }
 
     public static void FireTrigger(Trigger trigger)
@@ -319,7 +334,7 @@ public static partial class Triggers
         else
         {
             string triggerTypesInStack = "";
-            foreach (var level in TriggersStack)
+            foreach (StackLevel level in TriggersStack)
             {
                 triggerTypesInStack += level.TriggerType;
                 if (level != TriggersStack.Last()) triggerTypesInStack += ", ";
@@ -339,8 +354,9 @@ public static partial class Triggers
         StackLevel result = null;
         if (TriggersStack.Count > 0)
         {
-            result = TriggersStack[TriggersStack.Count - 1];
+            result = TriggersStack[^1];
         }
+
         return result;
     }
 
@@ -352,7 +368,7 @@ public static partial class Triggers
 
     private static void AddTriggerToCurrentStackLevel(Trigger trigger)
     {
-        TriggersStack[TriggersStack.Count - 1].AddTrigger(trigger);
+        TriggersStack[^1].AddTrigger(trigger);
     }
 
     private static void CreateNewLevelOfStack(TriggerTypes triggerType, Action callBack = null)
@@ -363,10 +379,11 @@ public static partial class Triggers
 
     private static bool IsAllSkippable(List<Trigger> currentTriggersList)
     {
-        foreach (var trigger in currentTriggersList)
+        foreach (Trigger trigger in currentTriggersList)
         {
             if (!trigger.Skippable) return false;
         }
+
         return true;
     }
 
@@ -383,11 +400,12 @@ public static partial class Triggers
             Players.PlayerNo currentPlayer = (currentTriggersList.Count > 0) ? Phases.PlayerWithInitiative : Roster.AnotherPlayer(Phases.PlayerWithInitiative);
             currentTriggersList = Triggers.GetCurrentLevel().GetTriggersByPlayer(currentPlayer);
 
-            foreach (var trigger in currentTriggersList)
+            foreach (Trigger trigger in currentTriggersList)
             {
                 if (trigger.TriggerOwner == currentPlayer)
                 {
-                    AddDecision(trigger.Name, delegate {
+                    AddDecision(trigger.Name, delegate
+                    {
                         Phases.FinishSubPhase(this.GetType());
                         FireTrigger(trigger);
                     });
@@ -399,8 +417,5 @@ public static partial class Triggers
 
             callBack();
         }
-
     }
-
 }
-

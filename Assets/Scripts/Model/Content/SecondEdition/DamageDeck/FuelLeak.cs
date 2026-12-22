@@ -1,12 +1,8 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using Ship;
-using UnityEngine;
+﻿using Ship;
+using System;
 
 namespace DamageDeckCardSE
 {
-
     public class FuelLeak : GenericDamageCard
     {
         private bool IgnoredSelf;
@@ -15,7 +11,7 @@ namespace DamageDeckCardSE
         {
             Name = "Fuel Leak";
             Type = CriticalCardType.Ship;
-            ImageUrl = "https://i.imgur.com/cPQWoCr.png";
+            ImageUrl = "DamageCards/FuelLeak";
         }
 
         public override void ApplyEffect(object sender, EventArgs e)
@@ -43,15 +39,15 @@ namespace DamageDeckCardSE
                         Name = "Fuel Leak",
                         TriggerType = TriggerTypes.OnDamageWasSuccessfullyDealt,
                         TriggerOwner = ship.Owner.PlayerNo,
-                        EventHandler = SufferAdditonalDamage,
+                        EventHandler = SufferAdditionalDamage,
                     });
                 }
             }
         }
 
-        private void SufferAdditonalDamage(object sender, System.EventArgs e)
+        private void SufferAdditionalDamage(object sender, System.EventArgs e)
         {
-            Messages.ShowInfo("Fuel Leak causes " + Host.PilotInfo.PilotName + " to suffer 1 additional Hit");
+            Messages.ShowInfo($"{Name} causes {Host.PilotInfo.PilotName} to suffer 1 additional Hit");
 
             DamageSourceEventArgs fuelleakDamage = new DamageSourceEventArgs()
             {
@@ -71,7 +67,6 @@ namespace DamageDeckCardSE
             Host.Tokens.RemoveCondition(typeof(Tokens.FuelLeakCritToken));
         }
     }
-
 }
 
 namespace Tokens
@@ -80,7 +75,7 @@ namespace Tokens
     {
         public FuelLeakCritToken(GenericShip host) : base(host)
         {
-            Tooltip = "https://i.imgur.com/cPQWoCr.png";
+            Tooltip = "DamageCards/FuelLeak";
         }
     }
 }

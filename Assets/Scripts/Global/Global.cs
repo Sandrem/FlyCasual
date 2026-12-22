@@ -1,22 +1,27 @@
-﻿using GameModes;
+﻿using Analytics;
+using GameModes;
 using Players;
 using SquadBuilderNS;
-using System.Collections.Generic;
+using Unity.Services.Analytics;
 using UnityEngine;
-using UnityEngine.Analytics;
 using UnityEngine.SceneManagement;
 
-public class Global : MonoBehaviour {
+public class Global : MonoBehaviour
+{
 
     public static Global Instance;
 
     private static bool isAlreadyInitialized;
 
-    public static string CurrentVersion = "2.5";
-    public static int CurrentVersionInt = 102050000;
-    public static int LatestVersionInt  = 102050000;
+    public static string CurrentVersion = "v2.5.20261220.01";
+    public static int CurrentVersionInt = 102511001;  // literal(10) XwingVersion(25) MajorUpdate#(increments) MinorUpdate#(increments)
+    public static int LatestVersionInt = 0;
 
-    public static SquadBuilder SquadBuilder { get; set;}
+    // Used for json exports, update when vendor version changes
+    public static string CurrentXWAVersion = "50P-2.2";
+    public static string CurrentAMGVersion = "2.8.0";
+
+    public static SquadBuilder SquadBuilder { get; set; }
 
     void Awake()
     {
@@ -51,15 +56,7 @@ public class Global : MonoBehaviour {
 
     public static void StartBattle()
     {
-        if (DebugManager.ReleaseVersion)
-        {
-            AnalyticsEvent.GameStart(new Dictionary<string, object>()
-            {
-                { "Edition", Editions.Edition.Current.Name },
-                { "GameMode", GameModes.GameMode.CurrentGameMode.Name },
-                { "Version", Global.CurrentVersion }
-            });
-        }
+        AnalyticsService.Instance.RecordEvent(new BattleStartedEvent() { GameMode = GameMode.CurrentGameMode.Name });
 
         SquadBuilder.Instance.Database.ClearData();
         LoadingScreen.NextSceneIsReady(Phases.StartPhases);
@@ -69,15 +66,12 @@ public class Global : MonoBehaviour {
     {
         get
         {
-            switch (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name)
+            return SceneManager.GetActiveScene().name switch
             {
-                case "MainMenu":
-                    return Scene.MainMenu;
-                case "Battle":
-                    return Scene.Battle;
-                default:
-                    return Scene.Undefined;
-            }
+                "MainMenu" => Scene.MainMenu,
+                "Battle" => Scene.Battle,
+                _ => Scene.Undefined,
+            };
         }
     }
 
@@ -129,18 +123,25 @@ public class Global : MonoBehaviour {
 
     public static bool IsVsNetworkOpponent
     {
-        get { return SquadBuilder.SquadLists[PlayerNo.Player2].PlayerType == typeof(NetworkOpponentPlayer); }
+        get
+        {
+            return SquadBuilder.SquadLists[PlayerNo.Player2].PlayerType == typeof(NetworkOpponentPlayer);
+        }
     }
 
     public static bool IsNetworkGame
     {
-        get { return SquadBuilder.SquadLists[PlayerNo.Player2].PlayerType == typeof(NetworkOpponentPlayer) 
-                || SquadBuilder.SquadLists[PlayerNo.Player1].PlayerType == typeof(NetworkOpponentPlayer); }
+        get
+        {
+            return SquadBuilder.SquadLists[PlayerNo.Player2].PlayerType == typeof(NetworkOpponentPlayer)
+                || SquadBuilder.SquadLists[PlayerNo.Player1].PlayerType == typeof(NetworkOpponentPlayer);
+        }
     }
 
     public static PlayerNo MyPlayer
     {
-        get {
+        get
+        {
             if (IsNetworkGame)
             {
                 if (SquadBuilder.SquadLists[PlayerNo.Player2].PlayerType == typeof(NetworkOpponentPlayer)) return PlayerNo.Player1;
@@ -153,7 +154,10 @@ public class Global : MonoBehaviour {
 
     public static bool IsVsAiGame
     {
-        get { return SquadBuilder.SquadLists[PlayerNo.Player2].PlayerType.IsSubclassOf(typeof(GenericAiPlayer)); }
+        get
+        {
+            return SquadBuilder.SquadLists[PlayerNo.Player2].PlayerType.IsSubclassOf(typeof(GenericAiPlayer));
+        }
     }
 
     public static void PrepareOnlineMatchLists(int playerInt, string playerName, string title, string avatar, string squadString)
@@ -174,11 +178,10 @@ public class Global : MonoBehaviour {
 
         squadList.SavedConfiguration = SquadBuilder.SquadLists[playerNo].GetSquadInJson();
 
-        JSONObject playerInfoJson = new JSONObject();
+        JSONObject playerInfoJson = new();
         playerInfoJson.AddField("NickName", playerName);
         playerInfoJson.AddField("Title", title);
         playerInfoJson.AddField("Avatar", avatar);
         squadList.SavedConfiguration.AddField("PlayerInfo", playerInfoJson);
     }
-
 }

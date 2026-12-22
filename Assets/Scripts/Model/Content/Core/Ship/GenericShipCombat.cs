@@ -1,14 +1,13 @@
 ﻿using Abilities;
 using ActionsList;
-using Arcs;
 using BoardTools;
 using Movement;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using Tokens;
 using UnityEngine;
 using Upgrade;
+using UpgradesList.SecondEdition;
 
 namespace Ship
 {
@@ -26,15 +25,15 @@ namespace Ship
 
     public partial class GenericShip
     {
-        public List<PrimaryWeaponClass> PrimaryWeapons = new List<PrimaryWeaponClass>();
+        public List<PrimaryWeaponClass> PrimaryWeapons = new();
 
         public Damage Damage { get; protected set; }
 
-        public DiceRoll AssignedDamageDiceroll = new DiceRoll(DiceKind.Attack, 0, DiceRollCheckType.Virtual);
+        public DiceRoll AssignedDamageDiceroll = new(DiceKind.Attack, 0, DiceRollCheckType.Virtual);
 
         public bool IsCannotAttackSecondTime { get; set; }
         public bool CanAttackBumpedTargetAlways { get; set; }
-        public bool IgnoressBombDetonationEffect { get; set; }
+        public bool IgnoresBombDetonationEffect { get; set; }
         public bool AttackIsAlwaysConsideredHit { get; set; }
         public int DiceRolledLastAttack { get; set; }
 
@@ -79,6 +78,7 @@ namespace Ship
         public event EventHandlerShipDamage OnTryDamagePrevention;
 
         public event EventHandler OnAttackHitAsAttacker;
+        public static event EventHandler OnAttackHitAsAttackerGlobal;
         public event EventHandler OnAttackHitAsDefender;
         public static event EventHandler OnAttackHitAsDefenderGlobal;
         public event EventHandler OnAttackMissedAsAttacker;
@@ -102,6 +102,8 @@ namespace Ship
         public event EventHandlerBool OnCheckFaceupCrit;
         public event EventHandlerShipCritArgs OnFaceupCritCardReadyToBeDealt;
         public static event EventHandlerShipCritArgs OnFaceupCritCardReadyToBeDealtGlobal;
+        public event EventHandlerShipCritArgs OnFaceupCritCardRevealed;
+        public static event EventHandlerShipCritArgs OnFaceupCritCardRevealedGlobal;
         public event EventHandlerShipCritArgs OnAssignCrit;
 
         public event EventHandlerShipBool OnDamageWasSuccessfullyDealt;
@@ -113,6 +115,7 @@ namespace Ship
         public static event EventHandlerShipDamage OnDamageInstanceResolvedGlobal;
         public static event EventHandlerShipBomb OnAfterSufferBombEffect;
 
+        public event EventHandlerShip OnBeforeCheckPreventDestruction;
         public event EventHandlerShipRefBool OnCheckPreventDestruction;
         public static event EventHandlerShipRefBool OnCheckPreventDestructionGlobal;
         public event EventHandlerShipBool OnShipIsDestroyed;
@@ -129,14 +132,19 @@ namespace Ship
         public static event EventHandlerShip OnAttackFinishGlobal;
 
         public event EventHandlerUpgradeRefInt OnGetReloadChargesCount;
+        public event EventHandlerUpgradeRefBool OnAllowBombDropFrontGuides;
         public event EventHandlerBombDropTemplates OnGetAvailableBombDropTemplatesTwoConditions;
         public event EventHandlerBombDropTemplates OnGetAvailableBombDropTemplatesOneCondition;
         public event EventHandlerBombDropTemplates OnGetAvailableBombDropTemplatesNoConditions;
         public event EventHandlerBombDropTemplates OnGetAvailableBombDropTemplatesForbid;
         public event EventHandlerBombDropTemplates OnGetAvailableBombLaunchTemplates;
         public event EventHandlerBombDropTemplates OnGetAvailableBombLaunchTemplatesModifications;
+        public event EventHandlerDirection OnGetBombTemplateDirection;
+
         public event EventHandlerBarrelRollTemplates OnGetAvailableBarrelRollTemplates;
-        public event EventHandlerDecloakTemplates OnGetAvailableDecloakTemplates;
+        public event EventHandlerBarrelRollActionTemplates OnGetAvailableBarrelRollActionTemplates;
+        public event EventHandlerDecloakTemplates OnGetAvailableDecloakBarrelRollTemplates;
+        public event EventHandlerDecloakTemplates OnGetAvailableDecloakBoostTemplates;
         public event EventHandlerBoostTemplates OnGetAvailableBoostTemplates;
         public event EventHandlerRefString OnUpdateChosenBoostTemplate;
         public event EventHandlerRefManeuverTemplate OnUpdateChosenBarrelRollTemplate;
@@ -150,6 +158,7 @@ namespace Ship
         public event EventHandlerBool2Ships OnCanAttackBumpedTarget;
         public static event EventHandlerBool2Ships OnCanAttackBumpedTargetGlobal;
 
+        public event EventHandlerShipRefBool OnCanAttackWhileLandedOnObstacle;
         public static event EventHandlerShipRefBool OnCanAttackWhileLandedOnObstacleGlobal;
 
         public event EventHandlerShip OnCombatActivation;
@@ -165,18 +174,28 @@ namespace Ship
 
         public event EventHandlerShip OnCombatCompareResults;
         public event EventHandler OnAfterNeutralizeResults;
+        public event EventHandler OnAfterNeutralizeResultsAttacker;
 
         public event EventHandler AfterAttackDiceModification;
         public event EventHandlerModifyDice OnTryDiceResultModification;
         public event EventHandlerTrySelectDie OnTrySelectDie;
 
+        public event EventHandler BeforeBombWillBeDropped;
         public event EventHandler OnBombWillBeDropped;
         public event EventHandler OnBombWasDropped;
         public event EventHandler OnBombWasLaunched;
+        public event EventHandler OnRemoteWasDropped;
+        public event EventHandlerUpgrade OnRemoteWasDroppedUpgrade;
+        public static event EventHandler OnRemoteWasDroppedGlobal;
+        public event EventHandler OnRemoteWasLaunched;
+        public static event EventHandler OnRemoteWasLaunchedGlobal;
         public event EventHandler OnCheckDropOfSecondDevice;
 
         public event EventHandelerWeaponRange OnUpdateWeaponRange;
         public static event EventHandelerWeaponRange OnUpdateWeaponRangeGlobal;
+        public event EventHandelerWeaponArcRange OnUpdateWeaponRangeForArc;
+        public event EventHandlerShipWeaponArcRefBool OnCheckWeaponArcRestriction;
+        public event EventHandler OnArcForShotSelection;
 
         public event EventHandlerShipRefInt OnShotObstructedByMe;
 
@@ -188,35 +207,35 @@ namespace Ship
 
         public void CallOnActivationPhaseStart()
         {
-            if (OnActivationPhaseStart != null) OnActivationPhaseStart(this);
+            OnActivationPhaseStart?.Invoke(this);
         }
 
         public void CallOnSystemsPhaseStart()
         {
-            if (OnSystemsPhaseStart != null) OnSystemsPhaseStart(this);
+            OnSystemsPhaseStart?.Invoke(this);
         }
 
         public void CallOnRoundEnd()
         {
-            if (OnRoundEnd != null) OnRoundEnd(this);
+            OnRoundEnd?.Invoke(this);
         }
 
         public void CallOnActionSubPhaseStart()
         {
-            if (OnActionSubPhaseStart != null) OnActionSubPhaseStart(this);
+            OnActionSubPhaseStart?.Invoke(this);
         }
 
         public bool CallCanPerformAttack(bool result = true, List<string> stringList = null, bool isSilent = false)
         {
-            if (stringList == null) stringList = new List<string>();
+            stringList ??= new List<string>();
 
-            if (OnTryPerformAttack != null) OnTryPerformAttack(ref result, stringList);
+            OnTryPerformAttack?.Invoke(ref result, stringList);
 
-            if (OnTryPerformAttackGlobal != null) OnTryPerformAttackGlobal(ref result, stringList);
+            OnTryPerformAttackGlobal?.Invoke(ref result, stringList);
 
             if (!isSilent && stringList.Count > 0)
             {
-                foreach (var errorMessage in stringList)
+                foreach (string errorMessage in stringList)
                 {
                     Messages.ShowErrorToHuman(errorMessage);
                 }
@@ -227,7 +246,7 @@ namespace Ship
 
         public void CallAfterAttackDiceModification()
         {
-            if (AfterAttackDiceModification != null) AfterAttackDiceModification();
+            AfterAttackDiceModification?.Invoke();
         }
 
         public void CallAttackStart()
@@ -236,19 +255,19 @@ namespace Ship
             {
                 IsAttackPerformed = true;
 
-                if (OnAttackStartAsAttacker != null) OnAttackStartAsAttacker();
-                if (OnAttackStartAsAttackerGlobal != null) OnAttackStartAsAttackerGlobal();
+                OnAttackStartAsAttacker?.Invoke();
+                OnAttackStartAsAttackerGlobal?.Invoke();
             }
             else if (Combat.Defender.ShipId == this.ShipId)
             {
-                if (OnAttackStartAsDefender != null) OnAttackStartAsDefender();
-                if (OnAttackStartAsDefenderGlobal != null) OnAttackStartAsDefenderGlobal();
+                OnAttackStartAsDefender?.Invoke();
+                OnAttackStartAsDefenderGlobal?.Invoke();
             }
         }
 
         public void CallDiceAboutToBeRolled(Action callback)
         {
-            if (OnDiceAboutToBeRolled != null) OnDiceAboutToBeRolled();
+            OnDiceAboutToBeRolled?.Invoke();
 
             Triggers.ResolveTriggers(TriggerTypes.OnDiceAboutToBeRolled, callback);
         }
@@ -257,114 +276,116 @@ namespace Ship
         {
             if (Combat.Attacker.ShipId == this.ShipId)
             {
-                if (OnShotStartAsAttacker != null) OnShotStartAsAttacker();
+                OnShotStartAsAttacker?.Invoke();
             }
             else if (Combat.Defender.ShipId == this.ShipId)
             {
-                if (OnShotStartAsDefender != null) OnShotStartAsDefender();
+                OnShotStartAsDefender?.Invoke();
             }
         }
 
         public void CallCheckCancelCritsFirst()
         {
-            if (OnCheckCancelCritsFirst != null) OnCheckCancelCritsFirst(this);
+            OnCheckCancelCritsFirst?.Invoke(this);
         }
 
         public void CallDefenceStartAsAttacker()
         {
-            if (OnDefenceStartAsAttacker != null) OnDefenceStartAsAttacker();
+            OnDefenceStartAsAttacker?.Invoke();
         }
 
         public void CallDefenceStartAsDefender()
         {
-            if (OnDefenceStartAsDefender != null) OnDefenceStartAsDefender();
+            OnDefenceStartAsDefender?.Invoke();
         }
 
         public void CallShotHitAsAttacker()
         {
-            if (OnShotHitAsAttacker != null) OnShotHitAsAttacker();
+            OnShotHitAsAttacker?.Invoke();
         }
 
         public void CallShotHitAsDefender()
         {
-            if (OnShotHitAsDefenderGlobal != null) OnShotHitAsDefenderGlobal();
+            OnShotHitAsDefenderGlobal?.Invoke();
 
-            if (OnShotHitAsDefender != null) OnShotHitAsDefender();
+            OnShotHitAsDefender?.Invoke();
         }
 
         public void CallTryDamagePrevention(DamageSourceEventArgs e, Action callback)
         {
-            if (OnTryDamagePreventionGlobal != null) OnTryDamagePreventionGlobal(this, e);
-            if (OnTryDamagePrevention != null) OnTryDamagePrevention(this, e);
+            OnTryDamagePreventionGlobal?.Invoke(this, e);
+            OnTryDamagePrevention?.Invoke(this, e);
 
             Triggers.ResolveTriggers(TriggerTypes.OnTryDamagePrevention, callback);
         }
 
         public void CallOnAttackHitAsAttacker()
         {
-            if (OnAttackHitAsAttacker != null) OnAttackHitAsAttacker();
+            OnAttackHitAsAttackerGlobal?.Invoke();
+
+            OnAttackHitAsAttacker?.Invoke();
         }
 
         public void CallOnAttackHitAsDefender()
         {
-            if (OnAttackHitAsDefenderGlobal != null) OnAttackHitAsDefenderGlobal();
+            OnAttackHitAsDefenderGlobal?.Invoke();
 
-            if (OnAttackHitAsDefender != null) OnAttackHitAsDefender();
+            OnAttackHitAsDefender?.Invoke();
         }
 
         public void CallOnAttackMissedAsAttacker()
         {
-            if (OnAttackMissedAsAttacker != null) OnAttackMissedAsAttacker();
-            if (OnAttackMissedAsAttackerGlobal != null) OnAttackMissedAsAttackerGlobal();
+            OnAttackMissedAsAttacker?.Invoke();
+            OnAttackMissedAsAttackerGlobal?.Invoke();
         }
 
         public void CallOnAttackMissedAsDefender()
         {
-            if (OnAttackMissedAsDefender != null) OnAttackMissedAsDefender();
+            OnAttackMissedAsDefender?.Invoke();
         }
 
         public void CallAfterAttackWindow()
         {
-            if (AfterAttackWindow != null) AfterAttackWindow();
+            AfterAttackWindow?.Invoke();
         }
 
         public void CallAttackFinish()
         {
-            if (OnAttackFinish != null) OnAttackFinish(this);
+            OnAttackFinish?.Invoke(this);
         }
 
         public void CallAttackFinishGlobal()
         {
-            if (OnAttackFinishGlobal != null) OnAttackFinishGlobal(this);
+            OnAttackFinishGlobal?.Invoke(this);
         }
 
         public void CallAttackFinishAsAttacker()
         {
-            if (OnAttackFinishAsAttacker != null) OnAttackFinishAsAttacker(this);
+            OnAttackFinishAsAttacker?.Invoke(this);
         }
 
         public void CallAttackFinishAsDefender()
         {
-            if (OnAttackFinishAsDefender != null) OnAttackFinishAsDefender(this);
+            OnAttackFinishAsDefender?.Invoke(this);
         }
 
         public void CallOnImmediatelyAfterRolling(DiceRoll diceroll, Action callBack)
         {
-            if (OnImmediatelyAfterRolling != null) OnImmediatelyAfterRolling(diceroll);
+            OnImmediatelyAfterRolling?.Invoke(diceroll);
 
             Triggers.ResolveTriggers(TriggerTypes.OnImmediatelyAfterRolling, callBack);
         }
 
         public void CallOnImmediatelyAfterReRolling(DiceRoll diceroll, Action callBack)
         {
-            if (OnImmediatelyAfterReRolling != null) OnImmediatelyAfterReRolling(diceroll);
+            OnImmediatelyAfterReRolling?.Invoke(diceroll);
 
             Triggers.ResolveTriggers(TriggerTypes.OnImmediatelyAfterReRolling, callBack);
         }
 
         public void CallOnAtLeastOneCritWasCancelledByDefender()
         {
-            if (OnAtLeastOneCritWasCancelledByDefender != null) OnAtLeastOneCritWasCancelledByDefender();
+            OnAtLeastOneCritWasCancelledByDefender?.Invoke();
         }
 
         public List<Type> GetWeaponAttackRequirement(GenericSpecialWeapon weapon, bool isSilent)
@@ -374,7 +395,7 @@ namespace Ship
             GenericShip.OnModifyWeaponAttackRequirementGlobal?.Invoke(this, weapon, ref tokenTypeAttackRequirement, isSilent);
             OnModifyWeaponAttackRequirement?.Invoke(this, weapon, ref tokenTypeAttackRequirement, isSilent);
 
-            return tokenTypeAttackRequirement;            
+            return tokenTypeAttackRequirement;
         }
 
         public void CallOnGenerateAvailableAttackPaymentList(List<GenericToken> tokens)
@@ -384,8 +405,8 @@ namespace Ship
 
         public void CallOnDamageCardIsDealt(Action callBack)
         {
-            if (OnDamageCardIsDealt != null) OnDamageCardIsDealt(this);
-            if (OnDamageCardIsDealtGlobal != null) OnDamageCardIsDealtGlobal(this);
+            OnDamageCardIsDealt?.Invoke(this);
+            OnDamageCardIsDealtGlobal?.Invoke(this);
 
             Triggers.ResolveTriggers(TriggerTypes.OnDamageCardIsDealt, callBack);
         }
@@ -393,51 +414,43 @@ namespace Ship
         public void CallOnDamageInstanceResolved(DamageSourceEventArgs dsource, Action callback)
         {
             if (this == Combat.Defender) Combat.DamageInfo.IsDefenderSufferedDamage = true;
-            if (OnDamageInstanceResolvedGlobal != null) OnDamageInstanceResolvedGlobal(this, dsource);
+            OnDamageInstanceResolvedGlobal?.Invoke(this, dsource);
 
             Triggers.ResolveTriggers(TriggerTypes.OnDamageInstanceResolved, callback);
         }
 
         public void CallOnShieldIsLost(Action callback)
         {
-            if (OnShieldLost != null) OnShieldLost();
+            OnShieldLost?.Invoke();
 
             Triggers.ResolveTriggers(TriggerTypes.OnShieldIsLost, callback);
         }
 
-        public void CallCombatCheckExtraAttack(Action callback)
+        public void CallCombatCheckExtraAttack()
         {
-            if (OnCombatCheckExtraAttack != null) OnCombatCheckExtraAttack(this);
-
-            Triggers.ResolveTriggers(TriggerTypes.OnCombatCheckExtraAttack, callback);
+            OnCombatCheckExtraAttack?.Invoke(this);
         }
 
         public void CallCombatActivation(Action callback)
         {
-            //Messages.ShowInfo("Ship is activated! " + this.ShipId);
-
-            if (OnCombatActivation != null) OnCombatActivation(this);
-            if (OnCombatActivationGlobal != null) OnCombatActivationGlobal(this);
+            OnCombatActivation?.Invoke(this);
+            OnCombatActivationGlobal?.Invoke(this);
 
             Triggers.ResolveTriggers(TriggerTypes.OnCombatActivation, callback);
         }
 
         public void CallCombatDeactivation(Action callback)
         {
-            //Messages.ShowInfo("Ship is deactivated! " + this.ShipId);
-
-            if (OnCombatDeactivation != null) OnCombatDeactivation(this);
+            OnCombatDeactivation?.Invoke(this);
 
             Triggers.ResolveTriggers(TriggerTypes.OnCombatDeactivation, callback);
         }
 
         // DICE
 
-        public int GetNumberOfAttackDice(GenericShip targetShip)
+        public int GetNumberOfAttackDice()
         {
-            int result = 0;
-
-            result = Combat.ChosenWeapon.WeaponInfo.AttackValue;
+            int result = Combat.ChosenWeapon.WeaponInfo.AttackValue;
 
             AfterGotNumberOfAttackDice?.Invoke(ref result);
             if (Combat.ChosenWeapon.WeaponType == WeaponTypes.PrimaryWeapon)
@@ -451,19 +464,19 @@ namespace Ship
             return result;
         }
 
-        public int GetNumberOfDefenceDice(GenericShip attackerShip)
+        public int GetNumberOfDefenceDice()
         {
             int result = State.Agility;
 
-            if (AfterGotNumberOfDefenceDice != null) AfterGotNumberOfDefenceDice(ref result);
-            if (AfterGotNumberOfDefenceDiceGlobal != null) AfterGotNumberOfDefenceDiceGlobal(ref result);
+            AfterGotNumberOfDefenceDice?.Invoke(ref result);
+            AfterGotNumberOfDefenceDiceGlobal?.Invoke(ref result);
 
             if (Combat.ChosenWeapon.WeaponType == WeaponTypes.PrimaryWeapon)
             {
-                if (AfterGotNumberOfPrimaryWeaponDefenceDice != null) AfterGotNumberOfPrimaryWeaponDefenceDice(ref result);
+                AfterGotNumberOfPrimaryWeaponDefenceDice?.Invoke(ref result);
             }
 
-            if (AfterGotNumberOfDefenceDiceCap != null) AfterGotNumberOfDefenceDiceCap(ref result);
+            AfterGotNumberOfDefenceDiceCap?.Invoke(ref result);
 
             if (result < 0) result = 0;
 
@@ -475,21 +488,19 @@ namespace Ship
 
         public void CallAfterNumberOfDefenceDiceConfirmed(int numDefenceDice)
         {
-            if (AfterNumberOfDefenceDiceConfirmed != null) AfterNumberOfDefenceDiceConfirmed(ref numDefenceDice);
+            AfterNumberOfDefenceDiceConfirmed?.Invoke(ref numDefenceDice);
         }
 
         public bool TryDiceResultModification(Die die, GenericAbility.DiceModificationType modType, DieSide newResult, ref bool isAllowed)
         {
-            if (OnTryDiceResultModification != null)
-            {
-                OnTryDiceResultModification(die, modType, newResult, ref isAllowed);
-            }
+            OnTryDiceResultModification?.Invoke(die, modType, newResult, ref isAllowed);
+
             return isAllowed;
         }
 
         public bool TrySelectDie(Die die, ref bool isAllowed)
         {
-            if (OnTrySelectDie != null) OnTrySelectDie(die, ref isAllowed);
+            OnTrySelectDie?.Invoke(die, ref isAllowed);
             return isAllowed;
         }
 
@@ -498,13 +509,15 @@ namespace Ship
         public bool TryRegenShields()
         {
             bool result = false;
+
             if (State.ShieldsCurrent < State.ShieldsMax)
             {
                 result = true;
                 State.ShieldsCurrent++;
                 AnimateShields();
                 AfterAssignedDamageIsChanged(this);
-            };
+            }
+
             return result;
         }
 
@@ -517,26 +530,26 @@ namespace Ship
 
             bool isCritical = (AssignedDamageDiceroll.Successes > 0 && AssignedDamageDiceroll.RegularSuccesses == 0);
 
-            if (OnSufferDamageDecidingSeverity != null) OnSufferDamageDecidingSeverity(sender, e, ref isCritical);
+            OnSufferDamageDecidingSeverity?.Invoke(sender, e, ref isCritical);
 
             if (isCritical)
             {
                 bool skipSufferDamage = false;
-                if (OnSufferCriticalDamage != null) OnSufferCriticalDamage(sender, e, ref skipSufferDamage);
+                OnSufferCriticalDamage?.Invoke(sender, e, ref skipSufferDamage);
 
                 if (!skipSufferDamage)
                 {
-                    SufferDamageByType(sender, e, isCritical);
+                    SufferDamageByType(sender, e, true);
                 }
             }
             else
             {
-                SufferDamageByType(sender, e, isCritical);
+                SufferDamageByType(sender, e, false);
             }
         }
 
         private void SufferDamageByType(object sender, EventArgs e, bool isCritical)
-        {            
+        {
             if (State.ShieldsCurrent > 0)
             {
                 SufferShieldDamage(isCritical);
@@ -577,11 +590,11 @@ namespace Ship
                 {
                     Name = "Information about faceup damage card",
                     TriggerOwner = this.Owner.PlayerNo,
-                    TriggerType = TriggerTypes.OnFaceupCritCardReadyToBeDealtUI,
+                    TriggerType = TriggerTypes.OnFaceupCritCardRevealed,
                     EventHandler = InformCrit.LoadAndShow
                 });
 
-                Triggers.ResolveTriggers(TriggerTypes.OnFaceupCritCardReadyToBeDealt, delegate { SufferFaceupDamageCard(callback); });
+                Triggers.ResolveTriggers(TriggerTypes.OnFaceupCritCardReadyToBeDealt, delegate { SufferFaceupDamageCard(e, callback); });
             }
             else
             {
@@ -589,10 +602,13 @@ namespace Ship
             }
         }
 
-        private void SufferFaceupDamageCard(Action callback)
+        private void SufferFaceupDamageCard(EventArgs e, Action callback)
         {
+            OnFaceupCritCardRevealed?.Invoke(this, Combat.CurrentCriticalHitCard);
+            OnFaceupCritCardRevealedGlobal?.Invoke(this, Combat.CurrentCriticalHitCard, e);
+
             Triggers.ResolveTriggers(
-                TriggerTypes.OnFaceupCritCardReadyToBeDealtUI,
+                TriggerTypes.OnFaceupCritCardRevealed,
                 delegate { SufferFaceupDamageCardPart2(callback); }
             );
         }
@@ -624,12 +640,12 @@ namespace Ship
 
         public void CallAfterAssignedDamageIsChanged()
         {
-            if (AfterAssignedDamageIsChanged != null) AfterAssignedDamageIsChanged(this);
+            AfterAssignedDamageIsChanged?.Invoke(this);
         }
 
         private bool CheckFaceupCrit(bool result)
         {
-            if (OnCheckFaceupCrit != null) OnCheckFaceupCrit(ref result);
+            OnCheckFaceupCrit?.Invoke(ref result);
             return result;
         }
 
@@ -648,7 +664,7 @@ namespace Ship
 
         private void CallOnDamageWasSuccessfullyDealt(bool isCritical, Action callback)
         {
-            if (OnDamageWasSuccessfullyDealt != null) OnDamageWasSuccessfullyDealt(this, isCritical);
+            OnDamageWasSuccessfullyDealt?.Invoke(this, isCritical);
 
             Triggers.ResolveTriggers(TriggerTypes.OnDamageWasSuccessfullyDealt, callback);
         }
@@ -663,27 +679,41 @@ namespace Ship
         {
             if (State.HullCurrent == 0 && !IsDestroyed)
             {
-                bool preventDestruction = false;
+                CallBeforeCheckPreventDestruction(delegate { CallCheckPreventDestruction(callBack); });
+            }
+            else
+            {
+                callBack();
+            }
+        }
 
-                OnCheckPreventDestruction?.Invoke(this, ref preventDestruction);
+        private void CallBeforeCheckPreventDestruction(Action callBack)
+        {
+            OnBeforeCheckPreventDestruction?.Invoke(this);
 
-                OnCheckPreventDestructionGlobal?.Invoke(this, ref preventDestruction);
+            Triggers.ResolveTriggers(TriggerTypes.OnShipIsDestroyedCheck, callBack);
+        }
 
-                if (!preventDestruction)
-                {
-                    IsDestroyed = true;
+        private void CallCheckPreventDestruction(Action callBack)
+        {
+            bool preventDestruction = false;
 
-                    PlayDestroyedAnimSound(
-                        delegate { CallShipDestruction(
-                            delegate { PlanShipRemoval(callBack); },
-                            isFled: false);
-                        }
-                    );
-                }
-                else
-                {
-                    callBack();
-                }
+            OnCheckPreventDestruction?.Invoke(this, ref preventDestruction);
+
+            OnCheckPreventDestructionGlobal?.Invoke(this, ref preventDestruction);
+
+            if (!preventDestruction)
+            {
+                IsDestroyed = true;
+
+                PlayDestroyedAnimSound(
+                    delegate
+                    {
+                        CallShipDestruction(
+                     delegate { PlanShipRemoval(callBack); },
+                     isFled: false);
+                    }
+                );
             }
             else
             {
@@ -722,11 +752,14 @@ namespace Ship
             IsDestroyed = true;
 
             PlayDestroyedAnimSound(
-                delegate { CallShipDestruction(
-                    delegate { RemoveDestroyedShip(callback); },
-                    isFled: isFled
-                ); }
-            );            
+                delegate
+                {
+                    CallShipDestruction(
+                        delegate { RemoveDestroyedShip(callback); },
+                        isFled: isFled
+                    );
+                }
+            );
         }
 
         private void RegisterShipRemovalSimultaneous()
@@ -747,7 +780,7 @@ namespace Ship
             OnShipIsReadyToBeRemoved?.Invoke(this);
             OnShipIsReadyToBeRemovedGlobal?.Invoke(this);
 
-            Triggers.ResolveTriggers(TriggerTypes.OnShipIsReadyToBeRemoved, delegate{ RemoveDestroyedShip_System(callback); });
+            Triggers.ResolveTriggers(TriggerTypes.OnShipIsReadyToBeRemoved, delegate { RemoveDestroyedShip_System(callback); });
         }
 
         private void RemoveDestroyedShip_System(Action callback)
@@ -759,19 +792,19 @@ namespace Ship
 
         public void DeactivateAllAbilities()
         {
-            foreach (var shipAbility in ShipAbilities)
+            foreach (GenericAbility shipAbility in ShipAbilities)
             {
                 shipAbility.DeactivateAbility();
             }
 
-            foreach (var pilotAbility in PilotAbilities)
+            foreach (GenericAbility pilotAbility in PilotAbilities)
             {
                 pilotAbility.DeactivateAbility();
             }
 
-            foreach (var upgrade in UpgradeBar.GetUpgradesOnlyFaceup())
+            foreach (GenericUpgrade upgrade in UpgradeBar.GetUpgradesOnlyFaceup())
             {
-                foreach (var upgradeAbility in upgrade.UpgradeAbilities)
+                foreach (GenericAbility upgradeAbility in upgrade.UpgradeAbilities)
                 {
                     upgradeAbility.DeactivateAbility();
                 }
@@ -787,8 +820,12 @@ namespace Ship
 
         public List<ManeuverTemplate> GetAvailableBombDropTemplates(GenericUpgrade upgrade)
         {
-            List<ManeuverTemplate> availableTemplates = new List<ManeuverTemplate>();
-            availableTemplates.AddRange(upgrade.GetDefaultDropTemplates());
+            List<ManeuverTemplate> availableTemplates = new();
+
+            if(upgrade is IDroppable droppableUpgrade)
+            {
+                availableTemplates.AddRange(droppableUpgrade.GetDefaultDropTemplates());
+            }            
 
             OnGetAvailableBombDropTemplatesNoConditions?.Invoke(availableTemplates, upgrade);
             OnGetAvailableBombDropTemplatesTwoConditions?.Invoke(availableTemplates, upgrade);
@@ -801,8 +838,12 @@ namespace Ship
 
         public List<ManeuverTemplate> GetAvailableDeviceLaunchTemplates(GenericUpgrade upgrade)
         {
-            List<ManeuverTemplate> availableTemplates = new List<ManeuverTemplate>();
-            availableTemplates.AddRange(upgrade.GetDefaultLaunchTemplates());
+            List<ManeuverTemplate> availableTemplates = new();
+
+            if(upgrade is IDroppable launchableUpgrade)
+            {
+                availableTemplates.AddRange(launchableUpgrade.GetDefaultLaunchTemplates());
+            }
 
             OnGetAvailableBombLaunchTemplates?.Invoke(availableTemplates, upgrade);
 
@@ -811,9 +852,33 @@ namespace Ship
             return availableTemplates;
         }
 
+        public bool AllowBombDropFrontGuides(GenericUpgrade upgrade)
+        {
+            bool allowFrontGuides = false;
+
+            OnAllowBombDropFrontGuides?.Invoke(upgrade, ref allowFrontGuides);
+
+            return allowFrontGuides;
+        }
+
+        public void CallOnGetBombTemplateDirection(ref Direction direction)
+        {
+            OnGetBombTemplateDirection?.Invoke(ref direction);
+        }
+
+        public List<ManeuverTemplate> GetAvailableBarrelRollActionTemplates(GenericAction action)
+        {
+            List<ManeuverTemplate> availableTemplates = new(ShipBase.BarrelRollTemplatesAvailable);
+
+            OnGetAvailableBarrelRollActionTemplates?.Invoke(availableTemplates, action);
+            OnGetAvailableBarrelRollTemplates?.Invoke(availableTemplates);
+
+            return availableTemplates;
+        }
+
         public List<ManeuverTemplate> GetAvailableBarrelRollTemplates()
         {
-            List<ManeuverTemplate> availableTemplates = new List<ManeuverTemplate>(ShipBase.BarrelRollTemplatesAvailable);
+            List<ManeuverTemplate> availableTemplates = new(ShipBase.BarrelRollTemplatesAvailable);
 
             OnGetAvailableBarrelRollTemplates?.Invoke(availableTemplates);
 
@@ -822,16 +887,25 @@ namespace Ship
 
         public List<ManeuverTemplate> GetAvailableDecloakBarrelRollTemplates()
         {
-            List<ManeuverTemplate> availableTemplates = new List<ManeuverTemplate>(ShipBase.DecloakBarrelRollTemplatesAvailable);
+            List<ManeuverTemplate> availableTemplates = new(ShipBase.DecloakBarrelRollTemplatesAvailable);
 
-            OnGetAvailableDecloakTemplates?.Invoke(availableTemplates);
+            OnGetAvailableDecloakBarrelRollTemplates?.Invoke(availableTemplates);
+
+            return availableTemplates;
+        }
+
+        public List<ManeuverTemplate> GetAvailableDecloakBoostTemplates()
+        {
+            List<ManeuverTemplate> availableTemplates = new(ShipBase.DecloakBoostTemplatesAvailable);
+
+            OnGetAvailableDecloakBoostTemplates?.Invoke(availableTemplates);
 
             return availableTemplates;
         }
 
         public List<BoostMove> GetAvailableBoostTemplates(GenericAction action)
         {
-            var availableMoves = new List<BoostMove>
+            List<BoostMove> availableMoves = new()
             {
                 new BoostMove(ActionsHolder.BoostTemplates.Straight1),
                 new BoostMove(ActionsHolder.BoostTemplates.LeftBank1),
@@ -869,13 +943,11 @@ namespace Ship
 
         public bool CanAttackBumpedTarget(GenericShip defender)
         {
-            bool result = false;
+            bool result = CanAttackBumpedTargetAlways;
 
-            if (CanAttackBumpedTargetAlways) result = true;
+            OnCanAttackBumpedTarget?.Invoke(ref result, this, defender);
 
-            if (OnCanAttackBumpedTarget != null) OnCanAttackBumpedTarget(ref result, this, defender);
-
-            if (OnCanAttackBumpedTargetGlobal != null) OnCanAttackBumpedTargetGlobal(ref result, this, defender);
+            OnCanAttackBumpedTargetGlobal?.Invoke(ref result, this, defender);
 
             return result;
         }
@@ -884,14 +956,16 @@ namespace Ship
         {
             bool result = false;
 
-            if (OnCanAttackWhileLandedOnObstacleGlobal != null) OnCanAttackWhileLandedOnObstacleGlobal(this, ref result);
+            OnCanAttackWhileLandedOnObstacle?.Invoke(this, ref result);
+
+            OnCanAttackWhileLandedOnObstacleGlobal?.Invoke(this, ref result);
 
             return result;
         }
 
         public List<IShipWeapon> GetAllWeapons()
         {
-            List<IShipWeapon> allWeapons = new List<IShipWeapon>();
+            List<IShipWeapon> allWeapons = new();
 
             foreach (PrimaryWeaponClass primaryWeapon in PrimaryWeapons)
             {
@@ -908,9 +982,9 @@ namespace Ship
 
         public void CallCheckSufferBombDetonation(Action callback)
         {
-            IgnoressBombDetonationEffect = false;
+            IgnoresBombDetonationEffect = false;
 
-            if (OnCheckSufferBombDetonation != null) OnCheckSufferBombDetonation(this);
+            OnCheckSufferBombDetonation?.Invoke(this);
             Triggers.ResolveTriggers(TriggerTypes.OnCheckSufferBombDetonation, callback);
         }
 
@@ -918,26 +992,33 @@ namespace Ship
         {
             bool result = true;
 
-            if (OnTryConfirmDiceResults != null) OnTryConfirmDiceResults(ref result);
+            OnTryConfirmDiceResults?.Invoke(ref result);
 
             return result;
         }
 
         public void CallCombatCompareResults()
         {
-            if (OnCombatCompareResults != null) OnCombatCompareResults(this);
+            OnCombatCompareResults?.Invoke(this);
+        }
+
+        public void CallAfterNeutralizeResultsAttacker(Action callback)
+        {
+            OnAfterNeutralizeResultsAttacker?.Invoke();
+
+            Triggers.ResolveTriggers(TriggerTypes.OnAfterNeutralizeResultsAttacker, callback);
         }
 
         public void CallAfterNeutralizeResults(Action callback)
         {
-            if (OnAfterNeutralizeResults != null) OnAfterNeutralizeResults();
+            OnAfterNeutralizeResults?.Invoke();
 
             Triggers.ResolveTriggers(TriggerTypes.OnAfterNeutralizeResults, callback);
         }
 
         public void StartBonusAttack(Action callback, Func<GenericShip, IShipWeapon, bool, bool> bonusAttackFilter = null)
         {
-            if(IsCannotAttackSecondTime)
+            if (IsCannotAttackSecondTime)
             {
                 // We should never reach this but just in case.
                 Messages.ShowError(PilotInfo.PilotName + ": You have already performed a bonus attack!");
@@ -947,23 +1028,30 @@ namespace Ship
             IsCannotAttackSecondTime = true;
 
             Combat.StartSelectAttackTarget(
-				this,
-				delegate
+                this,
+                delegate
                 {
                     //if bonus attack was skipped, allow bonus attacks again
                     if (IsAttackSkipped) IsCannotAttackSecondTime = false;
                     callback();
                 },
-				bonusAttackFilter,
+                bonusAttackFilter,
                 PilotInfo.PilotName,
-				"You may perform a bonus attack",
-				this
-			);
+                "You may perform a bonus attack",
+                this
+            );
+        }
+
+        public void CallBeforeDeviceWillBeDropped(Action callback)
+        {
+            BeforeBombWillBeDropped?.Invoke();
+
+            Triggers.ResolveTriggers(TriggerTypes.BeforeBombWillBeDropped, callback);
         }
 
         public void CallDeviceWillBeDropped(Action callback)
         {
-            if (OnBombWillBeDropped != null) OnBombWillBeDropped();
+            OnBombWillBeDropped?.Invoke();
 
             Triggers.ResolveTriggers(TriggerTypes.OnBombWillBeDropped, callback);
         }
@@ -978,6 +1066,14 @@ namespace Ship
                     TriggerTypes.OnBombWasDropped,
                     delegate { CallCheckDropOfSecondDevice(callback); }
                 );
+            }
+            else if (Bombs.BombsManager.CurrentDevice.UpgradeInfo.SubType == UpgradeSubType.Remote)
+            {
+                OnRemoteWasDropped?.Invoke();
+                OnRemoteWasDroppedGlobal?.Invoke();
+                OnRemoteWasDroppedUpgrade?.Invoke(Bombs.BombsManager.CurrentDevice);
+
+                Triggers.ResolveTriggers(TriggerTypes.OnRemoteWasDropped, callback);
             }
             else
             {
@@ -996,9 +1092,16 @@ namespace Ship
         {
             if (Bombs.BombsManager.CurrentDevice.UpgradeInfo.SubType == UpgradeSubType.Bomb || Bombs.BombsManager.CurrentDevice.UpgradeInfo.SubType == UpgradeSubType.Mine)
             {
-                if (OnBombWasLaunched != null) OnBombWasLaunched();
+                OnBombWasLaunched?.Invoke();
 
                 Triggers.ResolveTriggers(TriggerTypes.OnBombWasLaunched, callback);
+            }
+            else if (Bombs.BombsManager.CurrentDevice.UpgradeInfo.SubType == UpgradeSubType.Remote)
+            {
+                OnRemoteWasLaunched?.Invoke();
+                OnRemoteWasLaunchedGlobal?.Invoke();
+
+                Triggers.ResolveTriggers(TriggerTypes.OnRemoteWasLaunched, callback);
             }
             else
             {
@@ -1006,17 +1109,38 @@ namespace Ship
             }
         }
 
-        public void CallUpdateWeaponRange(IShipWeapon weapon, ref int minRange, ref int maxRange, GenericShip target=null)
+        public void CallUpdateWeaponRange(IShipWeapon weapon, ref int minRange, ref int maxRange, GenericShip target = null)
         {
-            if (OnUpdateWeaponRange != null) OnUpdateWeaponRange(weapon, ref minRange, ref maxRange, target);
+            OnUpdateWeaponRange?.Invoke(weapon, ref minRange, ref maxRange, target);
 
-            if (OnUpdateWeaponRangeGlobal != null) OnUpdateWeaponRangeGlobal(weapon, ref minRange, ref maxRange, target);
+            OnUpdateWeaponRangeGlobal?.Invoke(weapon, ref minRange, ref maxRange, target);
+        }
+
+        public void CallUpdateWeaponRangeForArc(IShipWeapon weapon, Arcs.ArcType arcType, ref int minRange, ref int maxRange, GenericShip target)
+        {
+            OnUpdateWeaponRangeForArc?.Invoke(weapon, arcType, ref minRange, ref maxRange, target);
+        }
+
+        public bool CallCheckWeaponArcRestriction(IShipWeapon weapon, Arcs.ArcType arcType)
+        {
+            bool isAllowed = false;
+            OnCheckWeaponArcRestriction?.Invoke(this, weapon, arcType, ref isAllowed);
+            return isAllowed;
+        }
+
+        /// <summary>
+        /// Allows abilities to change Combat.ArcForShot before the attack starts
+        /// </summary>
+        public void CallArcForShotSelection(Action callback)
+        {
+            OnArcForShotSelection?.Invoke();
+
+            Triggers.ResolveTriggers(TriggerTypes.OnArcForShotSelection, callback);
         }
 
         public void ShowAttackAnimationAndSound()
         {
-            GenericSpecialWeapon chosenSecondaryWeapon = Combat.ChosenWeapon as GenericSpecialWeapon;
-            if (chosenSecondaryWeapon == null || chosenSecondaryWeapon.HasType(UpgradeType.Cannon) || chosenSecondaryWeapon.HasType(UpgradeType.Illicit))
+            if (Combat.ChosenWeapon is not GenericSpecialWeapon chosenSecondaryWeapon || chosenSecondaryWeapon.HasType(UpgradeType.Cannon) || chosenSecondaryWeapon.HasType(UpgradeType.Illicit))
             { // Primary Weapons, Cannons, and Illicits (HotShotBlaster)
                 Sounds.PlayShots(SoundInfo.ShotsName, SoundInfo.ShotsCount);
                 AnimatePrimaryWeapon();
@@ -1057,5 +1181,4 @@ namespace Ship
             return isForbidden;
         }
     }
-
 }

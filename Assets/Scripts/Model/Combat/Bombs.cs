@@ -1,14 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using Upgrade;
-using UnityEngine;
+﻿using Arcs;
+using BoardTools;
 using Ship;
 using SubPhases;
-using BoardTools;
-using Remote;
-using Arcs;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using Upgrade;
 
 namespace Bombs
 {
@@ -44,7 +42,7 @@ namespace Bombs
         public static bool DetonationIsAllowed { get; set; }
         public static ManeuverTemplate LastManeuverTemplateUsed { get; set; }
 
-        private static List<Vector3> generatedBombPoints = new List<Vector3>();
+        private static readonly List<Vector3> generatedBombPoints = new();
         private static Dictionary<GenericDeviceGameObject, GenericBomb> bombsList;
 
         public delegate void EventHandlerBool(ref bool flag);
@@ -82,12 +80,11 @@ namespace Bombs
 
         public static void RegisterBombs(List<GenericDeviceGameObject> bombObjects, GenericBomb bombUpgrade)
         {
-            foreach (var bombObject in bombObjects)
+            foreach (GenericDeviceGameObject bombObject in bombObjects)
             {
                 if (!bombsList.ContainsKey(bombObject)) bombsList.Add(bombObject, bombUpgrade);
 
-                MeshCollider collider = bombObject.transform.Find("Model").GetComponent<MeshCollider>();
-                if (collider != null) Board.Objects.Add(collider);
+                if (bombObject.transform.Find("Model").TryGetComponent<MeshCollider>(out MeshCollider collider)) Board.Objects.Add(collider);
             }
 
             BombsManager.CurrentBombObject = bombObjects.FirstOrDefault();
@@ -98,8 +95,7 @@ namespace Bombs
         {
             bombsList.Remove(bombObject);
 
-            MeshCollider collider = bombObject.transform.Find("Model").GetComponent<MeshCollider>();
-            if (collider != null) Board.Objects.Remove(collider);
+            if (bombObject.transform.Find("Model").TryGetComponent<MeshCollider>(out MeshCollider collider)) Board.Objects.Remove(collider);
         }
 
         public static GenericBomb GetBombByObject(GenericDeviceGameObject bombObject)
@@ -114,9 +110,9 @@ namespace Bombs
 
         public static List<GenericShip> GetShipsInRange(GenericDeviceGameObject bombObject, int range)
         {
-            List<GenericShip> result = new List<GenericShip>();
+            List<GenericShip> result = new();
 
-            foreach (var ship in Roster.AllShips.Select(n => n.Value))
+            foreach (GenericShip ship in Roster.AllShips.Select(n => n.Value))
             {
                 if (!ship.IsDestroyed && IsShipInRange(ship, bombObject, range)) result.Add(ship);
             }
@@ -126,9 +122,9 @@ namespace Bombs
 
         public static List<GenericBomb> GetBombsInRange(GenericShip ship)
         {
-            List<GenericBomb> result = new List<GenericBomb>();
+            List<GenericBomb> result = new();
 
-            foreach (var bombHolder in bombsList)
+            foreach (KeyValuePair<GenericDeviceGameObject, GenericBomb> bombHolder in bombsList)
             {
                 if (IsShipInRange(ship, bombHolder.Key, bombHolder.Key.ParentUpgrade.detonationRange))
                 {
@@ -141,12 +137,11 @@ namespace Bombs
 
         public static bool IsDeviceInArc(GenericShip ship, GenericDeviceGameObject bombObject, GenericArc Arc, IShipWeapon Weapon)
         {
-            if (Arc.CannotBeUsedForAttackThisRound)  return false;
+            if (Arc.CannotBeUsedForAttackThisRound) return false;
 
-            int minRange = Weapon.WeaponInfo.MinRange;
             int maxRange = Weapon.WeaponInfo.MaxRange;
 
-            ColliderDistanceInfo distInfo = new ColliderDistanceInfo(ship, bombObject);
+            ColliderDistanceInfo distInfo = new(ship, bombObject);
 
             Vector3 bombPoint = bombObject.Collider.ClosestPoint(ship.Collider.transform.position);
             Vector3 shipPoint = ship.Collider.ClosestPoint(bombObject.Collider.transform.position);
@@ -155,7 +150,7 @@ namespace Bombs
 
             if (Arc.Limits != null && Arc.Limits.Count > 0)
             {
-                float signedAngle = (float)Math.Round(Vector3.SignedAngle(bombPoint-shipPoint, ship.GetFrontFacing(), Vector3.down), 2);
+                float signedAngle = (float)Math.Round(Vector3.SignedAngle(bombPoint - shipPoint, ship.GetFrontFacing(), Vector3.down), 2);
                 if (Arc.Facing != ArcFacing.Rear && Arc.Facing != ArcFacing.FullRear)
                 {
                     if (signedAngle < Arc.Limits.First().Value || signedAngle > Arc.Limits.Last().Value) return false;
@@ -173,10 +168,10 @@ namespace Bombs
         {
             List<Vector3> bombPoints = GetBombPointsRelative();
 
-            foreach (var localBombPoint in bombPoints)
+            foreach (Vector3 localBombPoint in bombPoints)
             {
                 Vector3 globalBombPoint = bombObject.transform.TransformPoint(localBombPoint);
-                foreach (var globalShipBasePoint in ship.ShipBase.GetStandPoints().Select(n => n.Value))
+                foreach (Vector3 globalShipBasePoint in ship.ShipBase.GetStandPoints().Select(n => n.Value))
                 {
                     if (Board.GetRangeBetweenPoints(globalBombPoint, globalShipBasePoint) <= range)
                     {
@@ -190,12 +185,13 @@ namespace Bombs
 
         public static List<Vector3> GetBombPoints(GenericBomb bomb)
         {
-            List<Vector3> globalPoints = new List<Vector3>();
+            List<Vector3> globalPoints = new();
             foreach (Vector3 relativePoint in GetBombPointsRelative())
             {
                 Vector3 globalBombPoint = bomb.CurrentBombObjects.First().transform.TransformPoint(relativePoint);
                 globalPoints.Add(globalBombPoint);
             }
+
             return globalPoints;
         }
 
@@ -220,7 +216,7 @@ namespace Bombs
         }
 
         public static void CallGetPermissionToDetonateTrigger(Action callback)
-        {            
+        {
             DetonationIsAllowed = true;
             ToggleReadyToDetonateHighLight(true);
 
@@ -264,7 +260,7 @@ namespace Bombs
                     Name = "Ask which bomb to drop",
                     TriggerType = TriggerTypes.OnMovementActivationStart,
                     TriggerOwner = ship.Owner.PlayerNo,
-                    EventHandler = (object sender, EventArgs e) => CreateAskBombDropSubPhase((sender as GenericShip)),
+                    EventHandler = (sender, e) => CreateAskBombDropSubPhase((sender as GenericShip)),
                     Sender = ship
                 });
             }
@@ -282,9 +278,9 @@ namespace Bombs
                 Triggers.RegisterTrigger(new Trigger()
                 {
                     Name = "Ask which bomb to drop",
-                    TriggerType = TriggerTypes.OnMovementActivationStart,
+                    TriggerType = triggerType,
                     TriggerOwner = ship.Owner.PlayerNo,
-                    EventHandler = (object sender, EventArgs e) => CreateAskBombDropSubPhase((sender as GenericShip), subType, type, onlyDrop),
+                    EventHandler = (sender, e) => CreateAskBombDropSubPhase((sender as GenericShip), subType, type, onlyDrop),
                     Sender = ship
                 });
             }
@@ -292,6 +288,12 @@ namespace Bombs
 
         public static void CreateAskBombDropSubPhase(GenericShip ship, UpgradeSubType subType = UpgradeSubType.None, Type type = null, bool onlyDrop = false)
         {
+            if (ship.IsBombAlreadyDropped)
+            {
+                Triggers.FinishTrigger();
+                return;
+            }
+
             Selection.ChangeActiveShip("ShipId:" + ship.ShipId);
 
             BombDecisionSubPhase selectBombToDrop = (BombDecisionSubPhase)Phases.StartTemporarySubPhaseNew(
@@ -348,14 +350,17 @@ namespace Bombs
         {
             if (CurrentDevice != null)
             {
-                if (onlyDrop || Selection.ThisShip.GetAvailableDeviceLaunchTemplates(CurrentDevice).Count == 0)
+                Selection.ThisShip.CallBeforeDeviceWillBeDropped(delegate ()
                 {
-                    DropDevice(); 
-                }
-                else
-                {
-                    AskWayToDropDevice();
-                }
+                    if (onlyDrop || Selection.ThisShip.GetAvailableDeviceLaunchTemplates(CurrentDevice).Count == 0)
+                    {
+                        DropDevice();
+                    }
+                    else
+                    {
+                        AskWayToDropDevice();
+                    }
+                });
             }
             else
             {
@@ -375,6 +380,7 @@ namespace Bombs
             {
                 subphase.AddDecision("Drop", (o, e) => { DecisionSubPhase.ConfirmDecisionNoCallback(); DropDevice(); });
             }
+
             subphase.AddDecision("Launch", LaunchBomb);
 
             subphase.DescriptionShort = "Select a way how to use the device";
@@ -421,11 +427,11 @@ namespace Bombs
         public static List<GenericUpgrade> GetBombsToDrop(GenericShip ship, UpgradeSubType subType = UpgradeSubType.None, Type type = null)
         {
             return ship.UpgradeBar.GetUpgradesOnlyFaceup()
-                .Where(n => n.GetType().BaseType == typeof(GenericTimedBomb) || n.GetType().BaseType == typeof(GenericTimedBombSE) || n.GetType().BaseType == typeof(GenericContactMineSE) || n.UpgradeInfo.SubType == UpgradeSubType.Remote)
-                .Where(n => n.State.UsesCharges == false || (n.State.UsesCharges == true && n.State.Charges > 0))
+                .Where(n => n is IDroppable)
+                .Where(n => typeof(GenericBomb).IsAssignableFrom(n.GetType()) || n.UpgradeInfo.SubType == subType)
+                .Where(n => !n.State.UsesCharges || n.State.Charges >= n.UpgradeInfo.ChargesCost)
                 .Where(n => subType == UpgradeSubType.None || n.UpgradeInfo.SubType == subType)
-                .Where(n => type == null || n.GetType() == type)
-                .ToList();
+                .Where(n => type == null || n.UpgradeInfo.RemoteType == type).ToList();
         }
 
         public static bool HasBombsToDrop(GenericShip ship, UpgradeSubType subType = UpgradeSubType.None, Type type = null)
@@ -437,9 +443,5 @@ namespace Bombs
         {
             return bombsList;
         }
-
     }
 }
-
-
-

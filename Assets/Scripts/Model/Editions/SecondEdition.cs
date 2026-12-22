@@ -1,17 +1,12 @@
 ﻿using ActionsList;
 using Arcs;
-using BoardTools;
 using Bombs;
-using GameModes;
 using Movement;
-using Obstacles;
 using Ship;
-using SquadBuilderNS;
 using SubPhases;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using Tokens;
 using UnityEngine;
 using Upgrade;
@@ -36,8 +31,6 @@ namespace Editions
         public override bool CanAttackBumpedTarget { get { return true; } }
         public override MovementComplexity IonManeuverComplexity { get { return MovementComplexity.Easy; } }
         public override string PathToSavedSquadrons { get { return "SavedSquadrons"; } } //RandomAiSquadrons
-
-        public override string RootUrlForImages { get { return "https://squadbuilder.fantasyflightgames.com/card_images/"; } } // OBSOLETE
         public override Vector2 UpgradeCardSize { get { return new Vector2(418, 300); } }
         public override Vector2 UpgradeCardCompactOffset { get { return new Vector2(168, 2); } }
         public override Vector2 UpgradeCardCompactSize { get { return new Vector2(237, 296); } }
@@ -53,7 +46,7 @@ namespace Editions
                     { typeof(DamageDeckCardSE.DamagedEngine),       2 },
                     { typeof(DamageDeckCardSE.DamagedSensorArray),  2 },
                     { typeof(DamageDeckCardSE.DirectHit),           5 },
-                    { typeof(DamageDeckCardSE.DisabledPowerRegulator),  2 },                    
+                    { typeof(DamageDeckCardSE.DisabledPowerRegulator),  2 },
                     { typeof(DamageDeckCardSE.FuelLeak),            4 },
                     { typeof(DamageDeckCardSE.HullBreach),          2 },
                     { typeof(DamageDeckCardSE.LooseStabilizer),     2 },
@@ -86,7 +79,7 @@ namespace Editions
             {
                 return new Dictionary<string, string>()
                 {
-                    
+
                 };
             }
         }
@@ -94,11 +87,6 @@ namespace Editions
         public override int MinShipCost(Faction faction)
         {
             return 1;
-        }
-
-        private bool HasYv666InSquad()
-        {
-            return Global.SquadBuilder.CurrentSquad.Ships.Any(n => n.Instance is Ship.SecondEdition.YV666LightFreighter.YV666LightFreighter);
         }
 
         public override void EvadeDiceModification(DiceRoll diceRoll)
@@ -137,7 +125,7 @@ namespace Editions
             }
         }
 
-        private bool IsTractorBeamFailed()
+        protected bool IsTractorBeamFailed()
         {
             return Phases.CurrentSubPhase is TractorBeamPlanningSubPhase;
         }
@@ -146,13 +134,13 @@ namespace Editions
         {
             if (Edition.Current is SecondEdition)
             {
-                if (ship.HotacManeuverTable != null) ship.HotacManeuverTable.AdaptToSecondEdition();
+                ship.HotacManeuverTable?.AdaptToSecondEdition();
             }
         }
 
         public override bool IsWeaponHaveRangeBonus(IShipWeapon weapon)
         {
-            List<WeaponTypes> rangeEffectedWeaponTypes = new List<WeaponTypes>()
+            List<WeaponTypes> rangeEffectedWeaponTypes = new()
             {
                 WeaponTypes.Cannon,
                 WeaponTypes.PrimaryWeapon,
@@ -179,12 +167,12 @@ namespace Editions
 
         public override void BarrelRollTemplatePlanning()
         {
-            (Phases.CurrentSubPhase as BarrelRollPlanningSubPhase).PerfromTemplatePlanningSecondEdition();
+            (Phases.CurrentSubPhase as BarrelRollPlanningSubPhase).PerformTemplatePlanningSecondEdition();
         }
 
         public override void DecloakTemplatePlanning()
         {
-            (Phases.CurrentSubPhase as DecloakPlanningSubPhase).PerfromTemplatePlanningSecondEdition();
+            (Phases.CurrentSubPhase as DecloakPlanningSubPhase).PerformTemplatePlanningSecondEdition();
         }
 
         public override void SquadBuilderIsOpened()
@@ -202,12 +190,12 @@ namespace Editions
             ship.OnMovementActivationFinish += DisableIonizationActionEffect;
         }
 
-        private void EnableIonizationActionEffect(GenericShip ship)
+        protected void EnableIonizationActionEffect(GenericShip ship)
         {
             ship.OnTryAddAction += IonizedShipCanDoOnlyFocus;
         }
 
-        private void DisableIonizationActionEffect(GenericShip ship)
+        protected void DisableIonizationActionEffect(GenericShip ship)
         {
             ship.OnTryAddAction -= IonizedShipCanDoOnlyFocus;
 
@@ -215,7 +203,7 @@ namespace Editions
             ship.OnMovementActivationFinish -= DisableIonizationActionEffect;
         }
 
-        private void IonizedShipCanDoOnlyFocus(GenericShip ship, GenericAction action, ref bool canBePerformed)
+        protected void IonizedShipCanDoOnlyFocus(GenericShip ship, GenericAction action, ref bool canBePerformed)
         {
             if (canBePerformed)
             {
@@ -263,12 +251,12 @@ namespace Editions
 
         public override string GetPilotImageUrl(GenericShip ship, string filename)
         {
-            return "https://infinitearenas.com/xw2/images/pilots/" + ship.PilotNameCanonical + ".png";
+            return "Pilots/" + ship.PilotNameCanonical;
         }
 
         public override string GetUpgradeImageUrl(GenericUpgrade upgrade, string filename = null)
         {
-            return "https://infinitearenas.com/xw2/images/upgrades/" + upgrade.NameCanonical + ".png";
+            return "Upgrades/" + upgrade.NameCanonical;
         }
 
         public override string FactionToXws(Faction faction)
@@ -341,27 +329,17 @@ namespace Editions
 
         public override string UpgradeTypeToXws(UpgradeType upgradeType)
         {
-            string result = "";
-
-            switch (upgradeType)
+            return upgradeType switch
             {
-                case UpgradeType.ForcePower:
-                    result = "force-power";
-                    break;
-                case UpgradeType.TacticalRelay:
-                    result = "tactical-relay";
-                    break;
-                default:
-                    result = upgradeType.ToString().ToLower();
-                    break;
-            }
-
-            return result;
+                UpgradeType.ForcePower => "force-power",
+                UpgradeType.TacticalRelay => "tactical-relay",
+                _ => upgradeType.ToString().ToLower(),
+            };
         }
 
         public override UpgradeType XwsToUpgradeType(string upgradeXws)
         {
-            UpgradeType result = UpgradeType.Astromech;
+            UpgradeType result;
 
             switch (upgradeXws)
             {
@@ -373,7 +351,7 @@ namespace Editions
                     result = UpgradeType.TacticalRelay;
                     break;
                 default:
-                    string capitalizedName = upgradeXws.First().ToString().ToUpper() + upgradeXws.Substring(1);
+                    string capitalizedName = upgradeXws.First().ToString().ToUpper() + upgradeXws[1..];
                     result = (UpgradeType)Enum.Parse(typeof(UpgradeType), capitalizedName);
                     break;
             }

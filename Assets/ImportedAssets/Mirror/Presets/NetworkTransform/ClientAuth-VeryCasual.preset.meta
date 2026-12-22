@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 6c70320295478407885dc307baa7091a
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2655988077585873504
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Presets/NetworkTransform/ClientAuth-VeryCasual.preset
+  uploadId: 670838

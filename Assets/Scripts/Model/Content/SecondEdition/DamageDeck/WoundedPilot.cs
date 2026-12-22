@@ -1,10 +1,7 @@
 ﻿using Ship;
 using SubPhases;
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using Tokens;
-using UnityEngine;
 
 namespace DamageDeckCardSE
 {
@@ -14,11 +11,11 @@ namespace DamageDeckCardSE
         {
             Name = "Wounded Pilot";
             Type = CriticalCardType.Pilot;
-            ImageUrl = "https://i.imgur.com/t8QRIOh.png";
+            ImageUrl = "DamageCards/WoundedPilot";
         }
 
         public override void ApplyEffect(object sender, EventArgs e)
-        {            
+        {
             Host.OnGenerateActions += CallAddCancelCritAction;
             Host.OnActionIsPerformed += AfterPerformingActionRollForStress;
 
@@ -41,11 +38,13 @@ namespace DamageDeckCardSE
         {
             Selection.ActiveShip = Host;
             Selection.ThisShip = Host;
-            var subphase = Phases.StartTemporarySubPhaseNew<WoundedPilotCheckSubPhase>("Wounded Pilot", () =>
+
+            WoundedPilotCheckSubPhase subphase = Phases.StartTemporarySubPhaseNew<WoundedPilotCheckSubPhase>("Wounded Pilot", () =>
             {
                 Phases.FinishSubPhase(typeof(WoundedPilotCheckSubPhase));
                 Triggers.FinishTrigger();
             });
+
             subphase.HostShip = Host;
             subphase.Start();
         }
@@ -60,12 +59,10 @@ namespace DamageDeckCardSE
             Host.OnActionIsPerformed -= AfterPerformingActionRollForStress;
         }
     }
-
 }
 
 namespace SubPhases
 {
-
     public class WoundedPilotCheckSubPhase : DiceRollCheckSubPhase
     {
         public GenericShip HostShip;
@@ -86,7 +83,7 @@ namespace SubPhases
         {
             HideDiceResultMenu();
 
-            switch(CurrentDiceRoll.DiceList[0].Side)
+            switch (CurrentDiceRoll.DiceList[0].Side)
             {
                 case DieSide.Success:
                 case DieSide.Crit:
@@ -95,8 +92,7 @@ namespace SubPhases
                 default:
                     NoStress();
                     break;
-            }            
-
+            }
         }
 
         private void SufferStress()
@@ -111,7 +107,6 @@ namespace SubPhases
             CallBack();
         }
     }
-
 }
 
 namespace Tokens
@@ -120,7 +115,7 @@ namespace Tokens
     {
         public WoundedPilotCritToken(GenericShip host) : base(host)
         {
-            Tooltip = "https://i.imgur.com/t8QRIOh.png";
+            Tooltip = "DamageCards/WoundedPilot";
         }
     }
 }

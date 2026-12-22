@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 411a48b4a197d4924bec3e3809bc9320
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Components/PredictedRigidbody/LocalGhostMaterial.mat
+  uploadId: 670838

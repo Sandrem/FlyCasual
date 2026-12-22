@@ -1,10 +1,8 @@
-﻿using System;
+﻿using Content;
+using Mods;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using UnityEngine;
-using Mods;
-using ExtraOptions;
 
 public static class Options
 {
@@ -30,19 +28,20 @@ public static class Options
     public static string Resolution;
     public static int DisplayId;
     public static string Format;
+    public static Legality ListFormat;
 
     public static readonly string DefaultAvatar = "UpgradesList.SecondEdition.AgileGunner";
 
     static Options()
     {
         ReadOptions();
+        ListFormat = GetFormatAsLegality();
     }
 
     public static void ReadOptions()
     {
         Playmat = PlayerPrefs.GetString("PlaymatName", "Endor");
         BackgroundImage = PlayerPrefs.GetString("BackgroundImage", "_RANDOM");
-        CheckVersionUrl = PlayerPrefs.GetString("CheckVersionUrl", "http://sandrem.freeasphost.net/data/currentversion.txt");
         MusicVolume = PlayerPrefs.GetFloat("Music Volume", 0.25f);
         SfxVolume = PlayerPrefs.GetFloat("SFX Volume", 0.25f);
         AnimationSpeed = PlayerPrefs.GetFloat("Animation Speed V2", 0.25f);
@@ -52,10 +51,10 @@ public static class Options
         Title = PlayerPrefs.GetString("Title", "Test Pilot");
         DontShowAiInfo = PlayerPrefs.GetInt("DontShowAiInfo", 0) == 1;
         AiType = PlayerPrefs.GetString("AiType", "AI: Aggressor");
-        Edition = "SecondEdition";
         ShowFps = PlayerPrefs.GetInt("ShowFps", 0) == 1;
         Resolution = PlayerPrefs.GetString("Resolution", Screen.currentResolution.ToString());
-        Format = PlayerPrefs.GetString("Format", "Standard");
+        Format = PlayerPrefs.GetString("Format", "AMG Standard");
+        Edition = PlayerPrefs.GetString("Edition", Format.Equals("XWA") ? "XWAEdition" : "SecondEdition");
 
         FullScreen = PlayerPrefs.GetInt("FullScreen", 1) == 1;
         Screen.fullScreen = FullScreen;
@@ -80,7 +79,7 @@ public static class Options
 
     private static void ReadMods()
     {
-        foreach (var modHolder in ModsManager.Mods)
+        foreach (KeyValuePair<System.Type, Mod> modHolder in ModsManager.Mods)
         {
             modHolder.Value.IsOn = PlayerPrefs.GetInt("mods/" + modHolder.Key.ToString(), 0) == 1;
         }
@@ -143,6 +142,8 @@ public static class Options
     {
         PlayerPrefs.SetString(parameter, value);
         PlayerPrefs.Save();
+
+        ListFormat = parameter.Equals("Format") ? GetFormatAsLegality(value) : ListFormat;
     }
 
     public static void ChangeParameterValue(string parameter, bool value)
@@ -172,5 +173,46 @@ public static class Options
         PlayerPrefs.SetString("CheckVersionUrl", newUrl);
         CheckVersionUrl = newUrl;
     }
-}
 
+    private static Legality GetFormatAsLegality()
+    {
+        // Used to convert Format string to Legality, should not be called otherwise--you likely want to use ListFormat instead
+        return GetFormatAsLegality(Format);
+    }
+
+    public static Legality GetFormatAsLegality(string format)
+    {
+        switch (format.ToLower())
+        {
+            case "xwa":
+                return Legality.XWA;
+            case "standard":
+            case "amg standard":
+                return Legality.StandardLegal;
+            case "amg":
+            case "extended":
+            case "amg extended":
+            default:
+                return Legality.ExtendedLegal;
+        }
+    }
+
+    public static string GetFormatAsString(string format)
+    {
+        return GetFormatAsString(GetFormatAsLegality(format));
+    }
+
+    public static string GetFormatAsString(Legality legality)
+    {
+        switch (legality)
+        {
+            case Legality.StandardLegal:
+                return "AMG Standard";
+            case Legality.XWA:
+                return "XWA";
+            case Legality.ExtendedLegal:
+            default:
+                return "AMG Extended";
+        }
+    }
+}

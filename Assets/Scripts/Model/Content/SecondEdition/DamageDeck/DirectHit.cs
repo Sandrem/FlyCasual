@@ -1,11 +1,7 @@
 ﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
 
 namespace DamageDeckCardSE
 {
-
     public class DirectHit : GenericDamageCard
     {
         DiceRoll SavedAssignedDamageDiceRoll;
@@ -15,7 +11,7 @@ namespace DamageDeckCardSE
             Name = "Direct Hit";
             Type = CriticalCardType.Ship;
             AiAvoids = true;
-            ImageUrl = "https://i.imgur.com/hmybQQt.jpg";
+            ImageUrl = "DamageCards/DirectHit";
         }
 
         public override void ApplyEffect(object sender, EventArgs e)
@@ -25,7 +21,7 @@ namespace DamageDeckCardSE
 
         private void SufferAdditionalDamage()
         {
-            Messages.ShowInfo("A Direct Hit causes " + Host.PilotInfo.PilotName + " to suffer 1 additional damage");
+            Messages.ShowInfo($"{Name} causes {Host.PilotInfo.PilotName} to suffer 1 additional damage");
 
             DamageSourceEventArgs directhitDamage = new DamageSourceEventArgs()
             {
@@ -50,9 +46,6 @@ namespace DamageDeckCardSE
         public override void DiscardEffect()
         {
             base.DiscardEffect();
-
-            // Do nothing;
         }
     }
-
 }

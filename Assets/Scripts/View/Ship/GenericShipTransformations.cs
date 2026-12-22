@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Ship
 {
@@ -26,7 +24,7 @@ namespace Ship
 
         public void SetCenter(Vector3 position)
         {
-            position = position + Model.transform.TransformVector(0, 0, ShipBase.HALF_OF_SHIPSTAND_SIZE);
+            position += Model.transform.TransformVector(0, 0, ShipBase.HALF_OF_SHIPSTAND_SIZE);
             Model.transform.position = position;
         }
 
@@ -52,7 +50,14 @@ namespace Ship
 
         public virtual Vector3 GetCenter()
         {
-            return Model.transform.TransformPoint(0, 0, -ShipBase.HALF_OF_SHIPSTAND_SIZE);
+            if (Model.transform == null)
+            {
+                return new Vector3(0, 0, 0);
+            }
+            else
+            {
+                return Model.transform.TransformPoint(0, 0, -ShipBase.HALF_OF_SHIPSTAND_SIZE);
+            }
         }
 
         public Vector3 GetBack()
@@ -83,7 +88,7 @@ namespace Ship
         public GameObject GetModelOrientation()
         {
             return Model.transform.Find("RotationHelper/RotationHelper2").gameObject;
-        }           
+        }
 
         // ROTATION HELPERS
 
@@ -155,13 +160,13 @@ namespace Ship
 
         public void RotateModelDuringTurn(float progress, Movement.ManeuverDirection direction)
         {
-            float turningDirection = 0;
-            turningDirection = (direction == Movement.ManeuverDirection.Right) ? 1 : -1;
+            float turningDirection = (direction == Movement.ManeuverDirection.Right) ? 1 : -1;
 
             if (progress > 0.5f)
             {
                 progress = 1 - progress;
             }
+
             modelCenter.localEulerAngles = new Vector3(0, 0, Mathf.Lerp(0, 45 * turningDirection, progress));
         }
 
@@ -169,45 +174,5 @@ namespace Ship
         {
             modelCenter.localEulerAngles = new Vector3(0, 0, Mathf.Lerp(0, turningDirection * 360, progress));
         }
-
-        // S-Foils
-
-        public void WingsOpen()
-        {
-            if ((this as IMovableWings).CurrentWingsPosition == WingsPositions.Closed)
-            {
-                WingsChangePosition("Open");
-                (this as IMovableWings).CurrentWingsPosition = WingsPositions.Opened;
-            }
-        }
-
-        public void WingsClose()
-        {
-            if ((this as IMovableWings).CurrentWingsPosition == WingsPositions.Opened)
-            {
-                WingsChangePosition("Close");
-                (this as IMovableWings).CurrentWingsPosition = WingsPositions.Closed;
-            }
-        }
-
-        private void WingsChangePosition(string wingPosition)
-        {
-            if (!(this is IMovableWings))
-            {
-                return;
-            }
-
-            Sounds.PlayShipSound("Servomotors", this);
-
-            foreach (Transform transform in GetModelTransform())
-            {
-                if (!transform.name.StartsWith("Wing")) continue;
-
-                Animation wingAnimator = transform.GetComponent<Animation>();
-                wingAnimator.Play(transform.name + "_" + wingPosition);
-            }
-        }
-
     }
-
 }

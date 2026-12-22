@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 81a02c141a88d45d4a2f5ef68c6da75f
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Transports/KCP/kcp2k/highlevel/KcpState.cs
+  uploadId: 670838

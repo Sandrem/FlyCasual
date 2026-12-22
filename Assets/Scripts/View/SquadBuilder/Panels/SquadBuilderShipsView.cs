@@ -1,4 +1,5 @@
-﻿using Editions;
+﻿using Content;
+using Editions;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -29,7 +30,7 @@ namespace SquadBuilderNS
 
             List<ShipRecord> shipsFiltered = Global.SquadBuilder.Database.AllShips
                 .Where(n => n.Instance.ShipInfo.GetType() == typeof(Ship.ShipCardInfo25))
-                .Where(n => Content.XWingFormats.IsShipLegalForFormat(n.Instance))
+                .Where(n => XWingFormats.IsShipLegalForFormat(n.Instance, Options.ListFormat))
                 .OrderBy(s => s.Instance.ShipInfo.ShipName)
                 .ToList();
 
@@ -117,41 +118,33 @@ namespace SquadBuilderNS
 
         private FactionSize GetFactionSize(Faction faction)
         {
-            switch (faction)
+            return faction switch
             {
-                case Faction.Rebel:
-                    return FactionSize.Large20;
-                case Faction.Imperial:
-                    return FactionSize.Medium8;
-                case Faction.Scum:
-                    return FactionSize.Large20;
-                case Faction.Resistance:
-                    return FactionSize.Medium8;
-                case Faction.FirstOrder:
-                    return FactionSize.Medium8;
-                case Faction.Republic:
-                    return FactionSize.Medium8;
-                case Faction.Separatists:
-                    return FactionSize.Medium8;
-                default:
-                    return FactionSize.Large20;
-            }
+                Faction.Rebel => FactionSize.Large20,
+                Faction.Imperial => FactionSize.Medium8,
+                Faction.Scum => FactionSize.Large20,
+                Faction.Resistance => FactionSize.Medium8,
+                Faction.FirstOrder => FactionSize.Medium8,
+                Faction.Republic => FactionSize.Medium8,
+                Faction.Separatists => FactionSize.Medium8,
+                _ => FactionSize.Large20,
+            };
         }
 
         private string GetImageOfIconicPilot(ShipRecord ship)
         {
-            string image = null;
-
-            if (ship.Instance.IconicPilots != null && ship.Instance.IconicPilots.Count > 0)
+            if (!string.IsNullOrWhiteSpace(ship.Instance.ShipImageUrl))
             {
-                image = Global.SquadBuilder.Database.AllPilots.Find(n => n.PilotTypeName == ship.Instance.IconicPilots[Global.SquadBuilder.CurrentSquad.SquadFaction].ToString()).Instance.ImageUrl;
+                return ship.Instance.ShipImageUrl;
+            }
+            else if (ship.Instance.IconicPilots != null && ship.Instance.IconicPilots.Count > 0)
+            {
+                return Global.SquadBuilder.Database.AllPilots.Find(n => n.PilotTypeName == ship.Instance.IconicPilots[Global.SquadBuilder.CurrentSquad.SquadFaction].ToString()).Instance.ImageUrl;
             }
             else
             {
-                image = Global.SquadBuilder.Database.AllPilots.Find(n => n.PilotTypeName == ship.Instance.ShipInfo.IconicPilot(Global.SquadBuilder.CurrentSquad.SquadFaction).ToString()).Instance.ImageUrl;
+                return Global.SquadBuilder.Database.AllPilots.Find(n => n.PilotTypeName == ship.Instance.ShipInfo.IconicPilot(Global.SquadBuilder.CurrentSquad.SquadFaction).ToString()).Instance.ImageUrl;
             }
-
-            return image;
         }
 
         private bool HasPilots(ShipRecord ship, Faction faction)

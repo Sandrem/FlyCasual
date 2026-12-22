@@ -1,4 +1,5 @@
-﻿using Editions;
+﻿using Content;
+using Editions;
 using Obstacles;
 using Players;
 using Ship;
@@ -15,6 +16,7 @@ namespace SquadBuilderNS
         public string Name { get; set; }
         public Type PlayerType { get; set; }
         public Faction SquadFaction { get; set; }
+        public Legality Format { get; set; }
         public List<SquadListShip> Ships { get; } = new List<SquadListShip>();
         public List<GenericObstacle> ChosenObstacles { get; } = new List<GenericObstacle>();
         public int Points => Ships.Sum(n => GetShipCost(n));
@@ -33,6 +35,8 @@ namespace SquadBuilderNS
         {
             PlayerNo = playerNo;
             SetDefaultObstacles();
+
+            Format = Options.ListFormat;
         }
 
         public void SetDefaultObstacles()
@@ -131,9 +135,9 @@ namespace SquadBuilderNS
 
             int sameUpgradePresent = 0;
 
-            foreach (var ship in Ships)
+            foreach (SquadListShip ship in Ships)
             {
-                foreach (var upgrade in ship.Instance.UpgradeBar.GetUpgradesAll())
+                foreach (GenericUpgrade upgrade in ship.Instance.UpgradeBar.GetUpgradesAll())
                 {
                     if (upgrade.UpgradeInfo.GetCleanName() == upgradeToCopy.UpgradeInfo.GetCleanName())
                     {
@@ -151,7 +155,7 @@ namespace SquadBuilderNS
 
             int samePilotPresent = 0;
 
-            foreach (var ship in Ships)
+            foreach (SquadListShip ship in Ships)
             {
                 if (ship.Instance.PilotInfo.PilotName == pilotToCopy.PilotInfo.PilotName)
                 {
@@ -184,9 +188,11 @@ namespace SquadBuilderNS
 
             if (isFromUi)
             {
-                foreach (var upgradeType in ship.DefaultUpgrades)
+                foreach (Type upgradeType in ship.DefaultUpgrades)
                 {
-                    GenericUpgrade upgrade = (GenericUpgrade)Activator.CreateInstance(upgradeType);
+                    // Convert upgrade based on format
+                    UpgradeRecord upgradeRecord = SquadBuilder.Instance.Database.AllUpgrades.FirstOrDefault(n => upgradeType.IsAssignableFrom(Type.GetType(n.UpgradeTypeName)) && n.AllowableFormats.Contains(Format));
+                    GenericUpgrade upgrade = (GenericUpgrade)Activator.CreateInstance(Type.GetType(upgradeRecord.UpgradeTypeName));
                     Edition.Current.AdaptUpgradeToRules(upgrade);
 
                     squadBuilderShip.TryInstallUpgade(upgrade);
@@ -214,9 +220,9 @@ namespace SquadBuilderNS
 
         public bool HasUpgrade(string name)
         {
-            foreach (var shipHolder in Ships)
+            foreach (SquadListShip shipHolder in Ships)
             {
-                foreach (var upgrade in shipHolder.Instance.UpgradeBar.GetUpgradesAll())
+                foreach (GenericUpgrade upgrade in shipHolder.Instance.UpgradeBar.GetUpgradesAll())
                 {
                     if (upgrade.UpgradeInfo.Name == name) return true;
                 }

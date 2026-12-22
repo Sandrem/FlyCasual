@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 8ade7c960d8fe4e94970ddd88ede3bca
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Transports/Edgegap/EdgegapRelay/README.md
+  uploadId: 670838

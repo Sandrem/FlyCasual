@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 627104647b9c04b4ebb8978a92ecac63
+AssemblyDefinitionImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Transports/Mirror.Transports.asmdef
+  uploadId: 670838

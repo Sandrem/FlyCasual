@@ -1,16 +1,16 @@
-﻿using System.Collections.Generic;
-using UnityEngine;
-using Ship;
-using BoardTools;
-using GameModes;
+﻿using BoardTools;
 using GameCommands;
-using System;
-using Remote;
+using GameModes;
 using Players;
+using Remote;
+using Ship;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
 
 namespace SubPhases
 {
-
     public class RemoteSetupSubPhase : GenericSubPhase
     {
         public override List<GameCommandTypes> AllowedGameCommandTypes { get { return new List<GameCommandTypes>() { GameCommandTypes.ShipPlacement, GameCommandTypes.PressNext }; } }
@@ -19,13 +19,22 @@ namespace SubPhases
 
         private bool IsLocked;
 
-        private TouchObjectPlacementHandler touchObjectPlacementHandler = new TouchObjectPlacementHandler();
+        private readonly TouchObjectPlacementHandler touchObjectPlacementHandler = new();
+
+        private GenericShip PreviouslySelectedShip;
 
         public GenericPlayer RemoteOwner { get; private set; }
         public Type RemoteType { get; private set; }
         public float MinBoardEdgeDistance { get; set; }
         public float DistanceFromEdge { get; private set; }
         public bool IsPositionWrong { get; private set; }
+
+        /// <summary>
+        /// Optional extra placement rule (e.g. "at range 1 of an obstacle").
+        /// Return false to reject the position; the filter is responsible for showing its own error message.
+        /// When set, the remote's ObstaclesStayDetectorForced is refreshed before the filter runs, so the filter can read its overlap lists.
+        /// </summary>
+        public Func<GenericShip, bool> PositionFilter { get; set; }
 
         public void PrepareRemoteSetup(Type remoteType, GenericPlayer remoteOwner)
         {
@@ -40,6 +49,8 @@ namespace SubPhases
 
             Name = "Remote Setup SubPhase";
             inReposition = false;
+
+            PreviouslySelectedShip = Selection.ThisShip;
 
             GenericRemote remote = ShipFactory.SpawnRemote(
                 (GenericRemote)Activator.CreateInstance(RemoteType, RemoteOwner),
@@ -70,6 +81,7 @@ namespace SubPhases
         {
             HideSubphaseDescription();
             Selection.DeselectThisShip();
+            if (PreviouslySelectedShip != null) Selection.ChangeActiveShip(PreviouslySelectedShip);
             Board.ToggleOffTheBoardHolder(false);
 
             Phases.CurrentSubPhase = PreviousSubPhase;
@@ -81,28 +93,14 @@ namespace SubPhases
             return false;
         }
 
-        public static void PlaceShip(int shipId, Vector3 position, Vector3 angles)
-        {
-            Phases.CurrentSubPhase.IsReadyForCommands = false;
-
-            Roster.SetRaycastTargets(true);
-            inReposition = false;
-
-            Board.PlaceShip(
-                Selection.ThisShip,
-                position,
-                angles,
-                Phases.Next
-            );
-        }
-
         public override void Update()
         {
             if (IsLocked) return;
 
-            if (!(RemoteOwner is HumanPlayer)) return;
+            if (RemoteOwner is not HumanPlayer) return;
 
-            if (inReposition) {
+            if (inReposition)
+            {
                 if (CameraScript.InputMouseIsEnabled) PerformDrag();
                 if (CameraScript.InputTouchIsEnabled) PerformTouchDragRotate();
                 CheckPerformRotation();
@@ -222,10 +220,9 @@ namespace SubPhases
 
         private void PerformDrag()
         {
-            RaycastHit hit;
             Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
 
-            if (Physics.Raycast(ray, out hit))
+            if (Physics.Raycast(ray, out RaycastHit hit))
             {
                 if (Selection.ThisShip != null)
                 {
@@ -235,11 +232,11 @@ namespace SubPhases
                 {
                     Debug.Log("Warning: No ship is select to drag");
                 }
-                
             }
         }
 
-        private void PerformTouchDragRotate() {
+        private void PerformTouchDragRotate()
+        {
             touchObjectPlacementHandler.Update();
 
             if (touchObjectPlacementHandler.GetNewRotation() != 0f)
@@ -251,7 +248,7 @@ namespace SubPhases
 
             if (touchObjectPlacementHandler.GetNewPosition() != Vector3.zero)
             {
-                Selection.ThisShip.SetCenter(new Vector3(touchObjectPlacementHandler.GetNewPosition().x, 0f, 
+                Selection.ThisShip.SetCenter(new Vector3(touchObjectPlacementHandler.GetNewPosition().x, 0f,
                                                          touchObjectPlacementHandler.GetNewPosition().z));
             }
         }
@@ -272,9 +269,15 @@ namespace SubPhases
             if (IsPositionWrong)
             {
                 Messages.ShowErrorToHuman("This remote's position is not valid");
+                return false;
             }
 
-            return !IsPositionWrong;
+            if (PositionFilter != null && !PositionFilter(ship))
+            {
+                return false;
+            }
+
+            return true;
         }
 
         public override void NextButton()
@@ -284,14 +287,35 @@ namespace SubPhases
             // Next button is only used for touch controls -- on next, try to confirm ship's position
             if (Selection.ThisShip != null)
             {
-                if (IsPositionAllowed(Selection.ThisShip) )
-                {
-                    StopDrag();
-                }
-                else
-                {
-                    IsLocked = false;
-                }
+                GameManagerScript.Instance.StartCoroutine(TryConfirmPosition());
+            }
+        }
+
+        private IEnumerator TryConfirmPosition()
+        {
+            // Position filters read the remote's ObstaclesStayDetectorForced, which needs one physics step to refresh.
+            // Without a filter nothing yields, so this runs synchronously exactly as before.
+            ObstaclesStayDetectorForced collisionDetector = (PositionFilter != null)
+                ? Selection.ThisShip.Model.GetComponentInChildren<ObstaclesStayDetectorForced>()
+                : null;
+
+            if (collisionDetector != null)
+            {
+                collisionDetector.TheShip = Selection.ThisShip;
+                collisionDetector.ReCheckCollisionsStart();
+                yield return new WaitForFixedUpdate();
+                collisionDetector.ReCheckCollisionsFinish();
+            }
+
+            if (IsPositionAllowed(Selection.ThisShip))
+            {
+                StopDrag();
+            }
+            else
+            {
+                // Let the player try again
+                IsLocked = false;
+                if (CameraScript.InputTouchIsEnabled) UI.ShowNextButton();
             }
         }
 
@@ -309,7 +333,5 @@ namespace SubPhases
             );
             GameMode.CurrentGameMode.ExecuteCommand(command);
         }
-
     }
-
 }

@@ -16,25 +16,39 @@ namespace Actions
         public bool SameShipTypeLimit { get; set; }
         public bool TargetLowerInitiave { get; set; }
         public bool SameActionLimit { get; set; }
-        public Func<GenericShip, int> GetAiPriority;
         public bool TreatCoordinatedActionAsRed { get; set; }
-        public GenericShip CoordinateProvider { get; private set; }
+        public GenericShip CoordinateProvider { get; protected set; }
         public GenericAction FirstChosenAction { get; set; }
+        public Func<GenericShip, bool> Filter { get; set; }
+        public Func<GenericShip, int> GetAiPriority;
+
+        public int MinRange = 1;
+        public int MaxRange = 2;
 
         public CoordinateActionData(GenericShip coordinateProvider)
         {
             CoordinateProvider = coordinateProvider;
             MaxTargets = 1;
+            Filter = FilterCoordinateTargets;
+        }
+
+        protected bool FilterCoordinateTargets(GenericShip ship)
+        {
+            return ship.Owner.PlayerNo == Selection.ThisShip.Owner.PlayerNo
+                && Board.CheckInRange(CoordinateProvider, ship, MinRange, MaxRange, RangeCheckReason.CoordinateAction)
+                && ship.CanBeCoordinated
+                && (!TargetLowerInitiave || ship.PilotInfo.Initiative < CoordinateProvider.PilotInfo.Initiative)
+                && (!SameShipTypeLimit || Selection.MultiSelectedShips.Count == 0 || ship.ShipInfo.ShipName == Selection.MultiSelectedShips.First().ShipInfo.ShipName)
+                && CoordinateProvider.CallCheckCanCoordinate(ship);
         }
     }
 }
 
 namespace ActionsList
 {
-
     public class CoordinateAction : GenericAction
     {
-        CoordinateActionData CoordinateActionData;
+        protected CoordinateActionData CoordinateActionData;
 
         public CoordinateAction()
         {
@@ -51,6 +65,8 @@ namespace ActionsList
                     "Select target for Coordinate",
                     Phases.CurrentSubPhase.CallBack
                 );
+                subphase.MinRange = CoordinateActionData.MinRange;
+                subphase.MaxRange = CoordinateActionData.MaxRange;
                 subphase.HostAction = this;
                 subphase.Start();
             }
@@ -64,7 +80,7 @@ namespace ActionsList
 
                 subphase.RequiredPlayer = HostShip.Owner.PlayerNo;
 
-                subphase.Filter = FilterCoordinateTargets;
+                subphase.Filter = CoordinateActionData.Filter;
                 subphase.MaxToSelect = CoordinateActionData.MaxTargets;
                 subphase.WhenDone = CoordinateTargets;
                 subphase.CoordinateActionData = CoordinateActionData;
@@ -77,7 +93,7 @@ namespace ActionsList
             }
         }
 
-        private void CoordinateTargets(Action callback)
+        protected void CoordinateTargets(Action callback)
         {
             Phases.CurrentSubPhase.Pause();
 
@@ -97,7 +113,7 @@ namespace ActionsList
             Triggers.ResolveTriggers(TriggerTypes.OnCoordinateMultiTargetsAreSelected, callback);
         }
 
-        private void CoordinateShipForMultiSelection(GenericShip targetShip)
+        protected void CoordinateShipForMultiSelection(GenericShip targetShip)
         {
             CoordinateActionData.CoordinateProvider.OnCoordinateTargetIsSelected += PrepareToRememberChosenAction;
             CoordinateActionData.CoordinateProvider.CallCoordinateTargetIsSelected(
@@ -106,25 +122,25 @@ namespace ActionsList
             );
         }
 
-        private void PrepareToRememberChosenAction(GenericShip coordinatedShip)
+        protected void PrepareToRememberChosenAction(GenericShip coordinatedShip)
         {
             coordinatedShip.OnActionIsPerformed += RememberChosenAction;
             coordinatedShip.OnActionIsSkipped += ClearRememberChosenAction;
         }
 
-        private void ClearRememberChosenAction(GenericShip coordinatedShip)
+        protected void ClearRememberChosenAction(GenericShip coordinatedShip)
         {
             coordinatedShip.OnActionIsPerformed -= RememberChosenAction;
             coordinatedShip.OnActionIsSkipped -= ClearRememberChosenAction;
         }
 
-        private void RememberChosenAction(GenericAction action)
+        protected void RememberChosenAction(GenericAction action)
         {
-            if (CoordinateActionData.FirstChosenAction == null) CoordinateActionData.FirstChosenAction = action;
+            CoordinateActionData.FirstChosenAction ??= action;
             ClearRememberChosenAction(Selection.ThisShip);
         }
 
-        private void PerformMultiCoordinateEffect(GenericShip targetShip)
+        protected void PerformMultiCoordinateEffect(GenericShip targetShip)
         {
             CoordinateActionData.CoordinateProvider.State.LastCoordinatedShip = targetShip;
 
@@ -143,7 +159,8 @@ namespace ActionsList
 
             MovementTemplates.ReturnRangeRuler();
 
-            Triggers.ResolveTriggers(TriggerTypes.OnFreeActionPlanned, (System.Action)delegate {
+            Triggers.ResolveTriggers(TriggerTypes.OnFreeActionPlanned, (System.Action)delegate
+            {
                 Selection.ChangeActiveShip(CoordinateActionData.CoordinateProvider);
                 CoordinateActionData.CoordinateProvider.OnCoordinateTargetIsSelected -= PrepareToRememberChosenAction;
                 ActionsHolder.CurrentAction = currentAction;
@@ -154,8 +171,9 @@ namespace ActionsList
         protected virtual void PerformFreeAction(GenericShip targetShip)
         {
             targetShip.AskPerformFreeAction(
-                GetPossibleActions(), 
-                delegate {
+                GetPossibleActions(),
+                delegate
+                {
                     Selection.ChangeActiveShip(CoordinateActionData.CoordinateProvider);
                     Triggers.FinishTrigger();
                 },
@@ -166,7 +184,8 @@ namespace ActionsList
 
         protected virtual List<GenericAction> GetPossibleActions()
         {
-            List<GenericAction> result = new List<GenericAction>();
+            List<GenericAction> result = new();
+
             if (!CoordinateActionData.SameActionLimit || CoordinateActionData.FirstChosenAction == null)
             {
                 result = Selection.ThisShip.GetAvailableActions();
@@ -184,16 +203,6 @@ namespace ActionsList
             return result;
         }
 
-        private bool FilterCoordinateTargets(GenericShip ship)
-        {
-            return ship.Owner.PlayerNo == Selection.ThisShip.Owner.PlayerNo
-                && Board.CheckInRange(CoordinateActionData.CoordinateProvider, ship, 1, 2, RangeCheckReason.CoordinateAction)
-                && ship.CanBeCoordinated
-                && (!CoordinateActionData.TargetLowerInitiave || ship.PilotInfo.Initiative < HostShip.PilotInfo.Initiative)
-                && (!CoordinateActionData.SameShipTypeLimit || Selection.MultiSelectedShips.Count == 0 || ship.ShipInfo.ShipName == Selection.MultiSelectedShips.First().ShipInfo.ShipName)
-                && CoordinateActionData.CoordinateProvider.CallCheckCanCoordinate(ship);
-        }
-
         public override void RevertActionOnFail(bool hasSecondChance = false)
         {
             if (hasSecondChance)
@@ -203,18 +212,22 @@ namespace ActionsList
             }
             else
             {
-                Phases.GoBack();
+                // The action step is skipped right after this (see SecondEdition.ActionIsFailed),
+                // so don't resume the action decision: resuming it asks an AI to choose an action again,
+                // and that queued decision command would block all further commands once the step is skipped.
+                Phases.FinishSubPhase(Phases.CurrentSubPhase.GetType());
             }
         }
     }
-
 }
 
 namespace SubPhases
 {
-
     public class CoordinateTargetSubPhase : SelectShipSubPhase
     {
+        public int MinRange = 1;
+        public int MaxRange = 2;
+
         public override void Prepare()
         {
             PrepareByParameters(
@@ -230,6 +243,8 @@ namespace SubPhases
 
         protected override void CancelShipSelection()
         {
+            // Allow another target to be selected after a wrong one was clicked
+            IsLocked = false;
             Rules.Actions.ActionIsFailed(TheShip, HostAction, ActionFailReason.WrongRange, true);
         }
 
@@ -238,7 +253,7 @@ namespace SubPhases
             Rules.Actions.ActionIsFailed(TheShip, HostAction, ActionFailReason.WrongRange, false);
         }
 
-        private int GetAiCoordinatePriority(GenericShip ship)
+        protected int GetAiCoordinatePriority(GenericShip ship)
         {
             int result = 0;
 
@@ -248,7 +263,7 @@ namespace SubPhases
             return result;
         }
 
-        private int NeedTokenPriority(GenericShip ship)
+        protected int NeedTokenPriority(GenericShip ship)
         {
             if (!ship.Tokens.HasToken(typeof(FocusToken))) return 100;
             if (ship.ActionBar.HasAction(typeof(EvadeAction)) && !ship.Tokens.HasToken(typeof(EvadeToken))) return 50;
@@ -256,24 +271,28 @@ namespace SubPhases
             return 0;
         }
 
-        private bool FilterCoordinateTargets(GenericShip ship)
+        protected bool FilterCoordinateTargets(GenericShip ship)
         {
-            return ship.Owner.PlayerNo == Selection.ThisShip.Owner.PlayerNo
-                && Board.CheckInRange(Selection.ThisShip, ship, 1, 2, RangeCheckReason.CoordinateAction)
+            bool result = ship.Owner.PlayerNo == Selection.ThisShip.Owner.PlayerNo
+                && Board.CheckInRange(Selection.ThisShip, ship, MinRange, MaxRange, RangeCheckReason.CoordinateAction)
                 && ship.CanBeCoordinated
                 && Selection.ThisShip.CallCheckCanCoordinate(ship);
+
+            ship.CallActionTargetIsAllowed(HostAction, ref result);
+
+            return result;
         }
 
-        private void SelectCoordinateTarget()
+        protected void SelectCoordinateTarget()
         {
             Selection.ThisShip.State.LastCoordinatedShip = TargetShip;
 
             Selection.ThisShip.CallCoordinateTargetIsSelected(TargetShip, PerformCoordinateEffect);
         }
 
-        private void PerformCoordinateEffect()
+        protected virtual void PerformCoordinateEffect()
         {
-            var coordinatingShip = Selection.ThisShip;
+            GenericShip coordinatingShip = Selection.ThisShip;
             Selection.ThisShip = TargetShip;
             GenericAction currentAction = ActionsHolder.CurrentAction;
 
@@ -289,7 +308,8 @@ namespace SubPhases
 
             MovementTemplates.ReturnRangeRuler();
 
-            Triggers.ResolveTriggers(TriggerTypes.OnFreeActionPlanned, (System.Action)delegate {
+            Triggers.ResolveTriggers(TriggerTypes.OnFreeActionPlanned, (Action)delegate
+            {
                 Selection.ThisShip = coordinatingShip;
                 ActionsHolder.CurrentAction = currentAction;
                 Phases.FinishSubPhase(typeof(CoordinateTargetSubPhase));
@@ -313,12 +333,10 @@ namespace SubPhases
                 "You are coordinated"
             );
         }
-
     }
 
     public class CoordinateMultiTargetSubPhase : MultiSelectionSubphase
     {
         public CoordinateActionData CoordinateActionData;
     }
-
 }

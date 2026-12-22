@@ -1,19 +1,15 @@
 ﻿using Ship;
 using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
 
 namespace DamageDeckCardSE
 {
-
     public class LooseStabilizer : GenericDamageCard
     {
         public LooseStabilizer()
         {
             Name = "Loose Stabilizer";
             Type = CriticalCardType.Ship;
-            ImageUrl = "https://i.imgur.com/GQsqgWs.png";
+            ImageUrl = "DamageCards/LooseStabilizer";
         }
 
         public override void ApplyEffect(object sender, EventArgs e)
@@ -29,8 +25,8 @@ namespace DamageDeckCardSE
         {
             base.DiscardEffect();
 
-            Messages.ShowInfo("The Loose Stabilizer has been locked down:  " + Host.PilotInfo.PilotName + " no longer takes damage after performing non-straight maneuvers");
-           
+            Messages.ShowInfo($"{Name} has been locked down: {Host.PilotInfo.PilotName} no longer takes damage after performing non-straight maneuvers");
+
             Host.Tokens.RemoveCondition(typeof(Tokens.LooseStabilizerSECritToken));
             Host.OnMovementFinish -= PlanDamageAfterNonStraightManeuvers;
             Host.OnGenerateActions -= CallAddCancelCritAction;
@@ -51,7 +47,7 @@ namespace DamageDeckCardSE
         {
             if (Host.GetLastManeuverBearing() != Movement.ManeuverBearing.Straight)
             {
-                Messages.ShowInfo("A Loose Stabilizer causes " + Host.PilotInfo.PilotName + " to suffer 1 damage because they performed a non-straight maneuver.");
+                Messages.ShowInfo($"A {Name} causes {Host.PilotInfo.PilotName} to suffer 1 damage because they performed a non-straight maneuver.");
 
                 DamageSourceEventArgs looseDamage = new DamageSourceEventArgs()
                 {
@@ -71,7 +67,7 @@ namespace DamageDeckCardSE
         {
             DiscardEffect();
             Triggers.FinishTrigger();
-        }    
+        }
     }
 }
 
@@ -81,7 +77,7 @@ namespace Tokens
     {
         public LooseStabilizerSECritToken(GenericShip host) : base(host)
         {
-            Tooltip = "https://i.imgur.com/GQsqgWs.png";
+            Tooltip = "DamageCards/LooseStabilizer";
         }
     }
 }

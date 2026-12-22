@@ -1,0 +1,10 @@
+fileFormatVersion: 2
+guid: 2d0e5b00ac8e45c99e68ad95cf843f80
+timeCreated: 1700081340
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Transports/SimpleWeb/Editor/ClientWebsocketSettingsDrawer.cs
+  uploadId: 670838

@@ -1,31 +1,227 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using Mods;
-using UnityEngine.UI;
-using SquadBuilderNS;
-using System.Linq;
-using Players;
-using System.Reflection;
-using System;
-using Upgrade;
-using Migrations;
+﻿using Content;
+using Editions;
 using ExtraOptions;
+using Migrations;
+using Mods;
 using Obstacles;
+using Players;
+using SquadBuilderNS;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Reflection;
+using TMPro;
+using Unity.Services.RemoteConfig;
+using UnityEngine;
+using UnityEngine.UI;
+using Upgrade;
 
-public partial class MainMenu : MonoBehaviour {
-
-    string NewVersionUrl;
-    const string PatreonUrl = "https://www.patreon.com/Sandrem";
-
-    public static MainMenu CurrentMainMenu;
-
+public class MainMenu : MonoBehaviour
+{
+    const string PatreonUrl = "https://www.patreon.com/Baledin";
     private Faction CurrentAvatarsFaction = Faction.Rebel;
-    
-    void Start ()
+    public GameObject CurrentPanel;
+    public GameObject RosterBuilderPrefab;
+    public GameObject UpgradeLinePrefab;
+    public static MainMenu CurrentMainMenu;
+    public string PreviousPanelName;
+    string NewVersionUrl;
+
+    void Start()
     {
+        ImageManager.DeleteLegacyImageCache(); // Card images are local now, remove the old download cache (runs once)
         MigrationsManager.PerformMigrations();
         InitializeMenu();
+    }
+
+    private void AddAvailableAvatar(GenericUpgrade avatarUpgrade, int count)
+    {
+        GameObject prefab = (GameObject)Resources.Load("Prefabs/MainMenu/AvatarImage", typeof(GameObject));
+        GameObject avatarPanel = MonoBehaviour.Instantiate(prefab, GameObject.Find("UI/Panels/AvatarsPanel/ContentPanel").transform);
+
+        int row = count / 8;
+        int column = count - row * 8;
+
+        avatarPanel.transform.localPosition = new Vector2(20 + column * 120, -20 - row * 110);
+        avatarPanel.name = avatarUpgrade.GetType().ToString();
+
+        AvatarFromUpgrade avatar = avatarPanel.GetComponent<AvatarFromUpgrade>();
+        avatar.Initialize(avatarUpgrade.GetType().ToString(), ChangeAvatar);
+
+        if (avatarUpgrade.GetType().ToString() == Options.Avatar)
+        {
+            SetAvatarSelected(avatarPanel.transform.position);
+        }
+    }
+
+    public void BrowseMatches()
+    {
+        StartCoroutine(BrowseMatchesAsync());
+    }
+
+    private IEnumerator BrowseMatchesAsync()
+    {
+        BrowseNetworkRoomsUI.Instance.ShowLoading();
+        Network.BrowseMatches();
+
+        yield return new WaitForSeconds(3);
+
+        BrowseNetworkRoomsUI.Instance.ShowRooms();
+    }
+
+    public void CancelWaitingForOpponent()
+    {
+        Network.CancelWaitingForOpponent();
+        ChangePanel("MultiplayerDecisionPanel");
+    }
+
+    private void ChangeAvatar(string avatarName)
+    {
+        Options.Avatar = avatarName;
+        Options.ChangeParameterValue("Avatar", avatarName);
+
+        SetAvatarSelected(GameObject.Find("UI/Panels/AvatarsPanel/ContentPanel/" + avatarName).transform.position);
+    }
+
+    public void ChangeEditionIsClicked(GameObject editionGO)
+    {
+        ShowActiveEdition(editionGO.name);
+        SetEdition(editionGO.name);
+    }
+
+    public void ChangeNickName(string text)
+    {
+        Options.NickName = text;
+        Options.ChangeParameterValue("NickName", text);
+    }
+
+    public void ChangePanel(string panelName)
+    {
+        PreviousPanelName = CurrentPanel.name;
+
+        if (Edition.Current.IsSquadBuilderLocked)
+        {
+            if (panelName == "SquadronOptionsPanel")
+            {
+                if (CurrentPanel.name == "SquadBuilderPanel")
+                {
+                    Messages.ShowError("This part of squad builder is disabled");
+                    return;
+                }
+                else
+                {
+                    panelName = "SelectFactionPanel";
+                }
+            }
+        }
+
+        CurrentPanel.SetActive(false);
+
+        GameObject panel = GameObject.Find("UI/Panels").transform.Find(panelName).gameObject;
+        InitializePanelContent(panelName, CurrentPanel.name);
+        panel.SetActive(true);
+        CurrentPanel = panel;
+    }
+
+    public void ChangePanel(GameObject panel)
+    {
+        ChangePanel(panel.name);
+    }
+
+    public void ChangeTitle(string text)
+    {
+        Options.Title = text;
+        Options.ChangeParameterValue("Title", text);
+    }
+
+    private void CheckPatreonSupportNotification(ConfigResponse configResponse)
+    {
+        if (RemoteConfigService.Instance.appConfig.GetBool("ShowSupportOnPatreon", false)) ShowSupportOnPatreon();
+        RemoteConfigService.Instance.FetchCompleted -= CheckPatreonSupportNotification;
+    }
+
+    private void CheckSupportUkraineNotification(ConfigResponse configResponse)
+    {
+        if (RemoteConfigService.Instance.appConfig.GetBool("ShowSupportUkraine", false)) ShowSupportUkraine();
+        RemoteConfigService.Instance.FetchCompleted -= CheckSupportUkraineNotification;
+    }
+
+    private void CheckUpdateNotification(ConfigResponse configResponse)
+    {
+        Global.LatestVersionInt = RemoteConfigService.Instance.appConfig.GetInt("LatestVersionInt", -1);
+        if (Global.LatestVersionInt > Global.CurrentVersionInt)
+        {
+            string latestVersion = RemoteConfigService.Instance.appConfig.GetString("LatestVersion", Global.CurrentVersion);
+            string updateLink = RemoteConfigService.Instance.appConfig.GetString("UpdateLink");
+            ShowNewVersionIsAvailable(latestVersion, updateLink);
+        }
+
+        RemoteConfigService.Instance.FetchCompleted -= CheckUpdateNotification;
+    }
+
+    private void ClearAvatarsPanel()
+    {
+        GameObject avatarsPanel = GameObject.Find("UI/Panels/AvatarsPanel/ContentPanel").gameObject;
+        foreach (Transform transform in avatarsPanel.transform)
+        {
+            GameObject.Destroy(transform.gameObject);
+        }
+
+        GameObject.Find("UI/Panels/AvatarsPanel/AvatarSelector").GetComponent<Image>().enabled = false;
+
+        Resources.UnloadUnusedAssets();
+    }
+
+    private void ClearBatchAiSquadsTestingMode()
+    {
+        ExtraOptions.ExtraOptionsList.BatchAiSquadsTestingModeExtraOption.ClearResults();
+    }
+
+    public void CreateMatch()
+    {
+        string roomName = GameObject.Find("UI/Panels/CreateMatchPanel/Panel/Name").GetComponentInChildren<InputField>().text;
+        string password = GameObject.Find("UI/Panels/CreateMatchPanel/Panel/Password").GetComponentInChildren<InputField>().text;
+
+        GameController.Initialize();
+        ReplaysManager.TryInitialize(ReplaysMode.Write);
+
+        Network.CreateMatch(roomName, password);
+
+        ChangePanel("WaitingForOpponentsPanel");
+    }
+
+    public static Sprite GetRandomMenuBackground()
+    {
+        List<Sprite> spritesList = Resources.LoadAll<Sprite>("Sprites/Backgrounds/MainMenu/")
+            .Where(n => n.name != "_RANDOM")
+            .ToList();
+        return spritesList[UnityEngine.Random.Range(0, spritesList.Count)];
+    }
+
+    public void InitializeAvatars(string factionString)
+    {
+        CurrentAvatarsFaction = (Faction)Enum.Parse(typeof(Faction), factionString);
+
+        ClearAvatarsPanel();
+
+        int count = 0;
+
+        List<Type> typelist = Assembly.GetExecutingAssembly().GetTypes()
+            .Where(t => String.Equals(t.Namespace, "UpgradesList.FirstEdition", StringComparison.Ordinal))
+            .ToList();
+
+        foreach (var type in typelist)
+        {
+            if (type.MemberType == MemberTypes.NestedType) continue;
+
+            GenericUpgrade newUpgradeContainer = (GenericUpgrade)System.Activator.CreateInstance(type);
+            if (newUpgradeContainer.UpgradeInfo.Name != null)
+            {
+                if (newUpgradeContainer.Avatar != null && newUpgradeContainer.Avatar.AvatarFaction == CurrentAvatarsFaction) AddAvailableAvatar(newUpgradeContainer, count++);
+            }
+        }
     }
 
     private void InitializeMenu()
@@ -48,14 +244,140 @@ public partial class MainMenu : MonoBehaviour {
         new ObstaclesManager();
     }
 
-    public void QuitGame()
+    private void InitializeNickName()
     {
-        Application.Quit();
+        GameObject.Find("UI/Panels/AvatarsPanel/NickName/InputField").gameObject.GetComponent<InputField>().text = Options.NickName;
     }
 
-    public void OnUpdateAvailableClick()
+    private void InitializePanelContent(string panelName, string previousPanelName)
     {
-        Application.OpenURL(NewVersionUrl);
+        switch (panelName)
+        {
+            case "MainMenuPanel":
+                ClearBatchAiSquadsTestingMode();
+                break;
+            case "OptionsPanel":
+                OptionsUI.Instance.InitializeOptionsPanel();
+                break;
+            case "StatsPanel":
+                StatsUI.Instance.InitializeStatsPanel();
+                break;
+            case "ModsPanel":
+                ModsManager.InitializePanel();
+                break;
+            case "CreditsPanel":
+                CreditsUI.InitializePanel();
+                break;
+            case "BrowseRoomsPanel":
+                BrowseMatches();
+                break;
+            case "SelectFactionPanel":
+                Global.SquadBuilder.CurrentSquad.ClearAll();
+                Global.SquadBuilder.View.ShowFactionsImages();
+                Global.SquadBuilder.View.ShowCurrentFormat();
+                break;
+            case "SquadBuilderPanel":
+                Global.SquadBuilder.View.ShowShipsAndUpgrades();
+                Global.SquadBuilder.View.UpdateNextButton();
+                break;
+            case "SelectShipPanel":
+                Global.SquadBuilder.View.ShowShipsFilteredByFaction();
+                break;
+            case "SelectPilotPanel":
+                Global.SquadBuilder.View.ShowPilotsFilteredByShipAndFaction();
+                break;
+            case "ShipSlotsPanel":
+                Global.SquadBuilder.View.ShowPilotWithSlots();
+                break;
+            case "SelectUpgradePanel":
+                Global.SquadBuilder.View.ShowUpgradesList();
+                break;
+            case "BrowseSavedSquadsPanel":
+                Global.SquadBuilder.View.BrowseSavedSquads();
+                break;
+            case "SaveSquadronPanel":
+                Global.SquadBuilder.View.PrepareSaveSquadronPanel();
+                break;
+            case "AvatarsPanel":
+                InitializePlayerCustomization();
+                break;
+            case "EditionPanel":
+                ShowActiveEdition(Options.Edition);
+                break;
+            case "ShipInfoPanel":
+                Global.SquadBuilder.View.ShowShipInformation();
+                break;
+            case "SkinsPanel":
+                Global.SquadBuilder.View.ShowSkinsPanel();
+                break;
+            case "ChosenObstaclesPanel":
+                Global.SquadBuilder.View.ShowChosenObstaclesPanel();
+                break;
+            case "BrowseObstaclesPanel":
+                Global.SquadBuilder.View.ShowBrowseObstaclesPanel();
+                break;
+            case "BrowsePopularSquadsPanel":
+                if (previousPanelName == "SquadOptionsPanel") PopularSquads.LastChosenFaction = "All";
+                PopularSquads.LoadPopularSquads();
+                break;
+            case "BrowsePopularSquadsVariantsPanel":
+                PopularSquads.LoadPopularSquadsVariants();
+                break;
+            case "BrowseAvatarsPanel":
+                AvatarsManager.LoadAvatars(Faction.None);
+                break;
+            case "AiDecisionPanel":
+                Button randomSquadButton = GameObject.Find("UI/Panels/AiDecisionPanel/Background/RandomSquad").GetComponent<Button>();
+                randomSquadButton.interactable = Options.ListFormat == Legality.XWA;
+                break;
+        }
+    }
+
+    public void InitializePlayerCustomization()
+    {
+        InitializeAvatars("Rebel");
+        InitializeNickName();
+        InitializeTitle();
+    }
+
+    public void InitializeSquadBuilder(string modeName)
+    {
+        Global.SquadBuilder = new SquadBuilder();
+        new SquadBuilderView(Global.SquadBuilder);
+        Global.SquadBuilder.SetPlayers(modeName);
+    }
+
+    private IEnumerator InitializeSquadBuilderCoroutine(string modeName)
+    {
+        yield return new WaitForEndOfFrame();
+        yield return new WaitForEndOfFrame();
+        InitializeSquadBuilder(modeName);
+        ChangePanel("SelectFactionPanel");
+    }
+
+    private void InitializeTitle()
+    {
+        GameObject.Find("UI/Panels/AvatarsPanel/Title/InputField").gameObject.GetComponent<InputField>().text = Options.Title;
+    }
+
+    public void JoinMatch(GameObject panel)
+    {
+        //Messages.ShowInfo("Joining room...");
+        string password = panel.transform.Find("Password").GetComponentInChildren<InputField>().text;
+        Network.JoinRoom(password);
+    }
+
+    public void JoinRoomByIp(TMP_InputField ipField)
+    {
+        if (IPAddress.TryParse(ipField.text, out IPAddress iPAddress))
+        {
+            Network.ServerUri = "tcp4://" + iPAddress.ToString();
+            Network.JoinRoom(null);
+        }
+        else
+        {
+            Messages.ShowError("Invalid IP Address.");
+        }
     }
 
     public void OnSupportOnPatreonClick()
@@ -68,14 +390,50 @@ public partial class MainMenu : MonoBehaviour {
         Application.OpenURL("https://ukraine.ua/news/stand-with-ukraine/");
     }
 
-    private void UpdateVersionInfo()
+    public void OnUpdateAvailableClick()
     {
-        GameObject.Find("UI/Panels/MainMenuPanel/Background/Version/Version Text").GetComponent<Text>().text = Global.CurrentVersion;
+        Application.OpenURL(NewVersionUrl);
     }
 
-    private void ClearBatchAiSquadsTestingMode()
+    public void OpenPatreon()
     {
-        ExtraOptions.ExtraOptionsList.BatchAiSquadsTestingModeExtraOption.ClearResults();
+        Application.OpenURL("https://www.patreon.com/Baledin");
+    }
+
+    private void PrepareUpdateChecker()
+    {
+        RemoteConfigService.Instance.FetchCompleted += CheckUpdateNotification;
+        RemoteConfigService.Instance.FetchCompleted += CheckPatreonSupportNotification;
+        RemoteConfigService.Instance.FetchCompleted += CheckSupportUkraineNotification;
+    }
+
+    public void PreviousPanel()
+    {
+        CurrentMainMenu.ChangePanel(CurrentMainMenu.PreviousPanelName);
+    }
+
+    public void QuitGame()
+    {
+        Application.Quit();
+    }
+
+    public static void ScalePanel(Transform panelTransform, float maxScale = float.MaxValue, bool twoBorders = false)
+    {
+        float bordersSize = (twoBorders) ? 250f : 125f;
+        float globalUiScale = GameObject.Find("UI").GetComponent<RectTransform>().localScale.y;
+
+        float scaleX = Screen.width / panelTransform.GetComponent<RectTransform>().sizeDelta.x / globalUiScale;
+        float scaleY = (Screen.height - bordersSize * globalUiScale) / panelTransform.GetComponent<RectTransform>().sizeDelta.y / globalUiScale;
+        float scale = Mathf.Min(scaleX, scaleY);
+        scale = Mathf.Min(scale, maxScale);
+        panelTransform.localScale = new Vector3(scale, scale, scale);
+    }
+
+    public void SetAvatarSelected(Vector3 position)
+    {
+        GameObject selector = GameObject.Find("UI/Panels/AvatarsPanel/AvatarSelector");
+        selector.GetComponent<Image>().enabled = true;
+        selector.transform.position = position;
     }
 
     public static void SetBackground()
@@ -105,225 +463,65 @@ public partial class MainMenu : MonoBehaviour {
         GameObject.Find("UI/BackgroundImage").GetComponent<AspectRatioFitter>().enabled = true;
     }
 
-    public static Sprite GetRandomMenuBackground()
+    private void SetCurrentPanel()
     {
-        List<Sprite> spritesList = Resources.LoadAll<Sprite>("Sprites/Backgrounds/MainMenu/")
-            .Where(n => n.name != "_RANDOM")
-            .ToList();
-        return spritesList[UnityEngine.Random.Range(0, spritesList.Count)];
+        CurrentPanel = GameObject.Find("UI/Panels/MainMenuPanel");
     }
 
-    private void PrepareUpdateChecker()
+    public static void SetEdition(string editionName)
     {
-        RemoteSettings.Completed += CheckUpdateNotification;
-        RemoteSettings.Completed += CheckPatreonSupportNotification;
-        RemoteSettings.Completed += CheckSupportUkraineNotification;
-        RemoteSettings.ForceUpdate();
-    }
+        Options.Edition = editionName;
+        Options.ChangeParameterValue("Edition", editionName);
 
-    private void CheckUpdateNotification(bool wasUpdatedFromServer, bool settingsChanged, int serverResponse)
-    {
-        Global.LatestVersionInt = RemoteSettings.GetInt("UpdateLatestVersionInt", Global.CurrentVersionInt);
-        if (Global.LatestVersionInt > Global.CurrentVersionInt)
+        switch (editionName)
         {
-            string latestVersion    = RemoteSettings.GetString("UpdateLatestVersion", Global.CurrentVersion);
-            string updateLink       = RemoteSettings.GetString("UpdateLink");
-            ShowNewVersionIsAvailable(latestVersion, updateLink);
-        }
-
-        RemoteSettings.Completed -= CheckUpdateNotification;
-    }
-
-    private void CheckPatreonSupportNotification(bool arg1, bool arg2, int arg3)
-    {
-        int support = RemoteSettings.GetInt("SupportOnPatreon", -1);
-        if (support != -1) ShowSupportOnPatreon(support);
-
-        RemoteSettings.Completed -= CheckPatreonSupportNotification;
-    }
-
-    private void CheckSupportUkraineNotification(bool arg1, bool arg2, int arg3)
-    {
-        bool support = RemoteSettings.GetBool("SupportUkraine", false);
-        if (support != false) ShowSupportUkraine();
-
-        RemoteSettings.Completed -= CheckSupportUkraineNotification;
-    }
-
-    // 0.3.2 UI
-
-    public void CreateMatch()
-    {
-        string roomName = GameObject.Find("UI/Panels/CreateMatchPanel/Panel/Name").GetComponentInChildren<InputField>().text;
-        string password = GameObject.Find("UI/Panels/CreateMatchPanel/Panel/Password").GetComponentInChildren<InputField>().text;
-
-        GameController.Initialize();
-        ReplaysManager.TryInitialize(ReplaysMode.Write);
-
-        Network.CreateMatch(roomName, password);
-
-        ChangePanel("WaitingForOpponentsPanel");
-    }
-
-    public void JoinRoomByIp(Text ipText)
-    {
-        Network.ServerUri = "tcp4://" + ipText.text;
-        Network.JoinRoom(null);
-    }
-
-    public void BrowseMatches()
-    {
-        StartCoroutine(BrowseMatchesAsync());
-    }
-
-    private IEnumerator BrowseMatchesAsync()
-    {
-        BrowseNetworkRoomsUI.Instance.ShowLoading();
-        Network.BrowseMatches();
-
-        yield return new WaitForSeconds(3);
-
-        BrowseNetworkRoomsUI.Instance.ShowRooms();
-    }
-
-    public void JoinMatch(GameObject panel)
-    {
-        //Messages.ShowInfo("Joining room...");
-        string password = panel.transform.Find("Password").GetComponentInChildren<InputField>().text;
-        Network.JoinRoom(password);
-    }
-
-    public void CancelWaitingForOpponent()
-    {
-        Network.CancelWaitingForOpponent();
-        ChangePanel("MultiplayerDecisionPanel");
-    }
-
-    public void StartSquadBuilerMode(string modeName)
-    {
-        ChangePanel("LoadingCardsStubPanel");
-        Global.Instance.StartCoroutine(InitializeSquadBuilderCoroutine(modeName));
-    }
-
-    private IEnumerator InitializeSquadBuilderCoroutine(string modeName)
-    {
-        yield return new WaitForEndOfFrame();
-        yield return new WaitForEndOfFrame();
-        InitializeSquadBuilder(modeName);
-        ChangePanel("SelectFactionPanel");
-    }
-
-    public void StartReplay()
-    {
-        GameController.StartBattle(ReplaysMode.Read);
-    }
-
-    public void InitializeSquadBuilder(string modeName)
-    {
-        Global.SquadBuilder = new SquadBuilder();
-        new SquadBuilderView(Global.SquadBuilder);
-        Global.SquadBuilder.SetPlayers(modeName);
-    }
-
-    public void InitializePlayerCustomization()
-    {
-        InitializeAvatars("Rebel");
-        InitializeNickName();
-        InitializeTitle();
-    }
-
-    private void InitializeNickName()
-    {
-        GameObject.Find("UI/Panels/AvatarsPanel/NickName/InputField").gameObject.GetComponent<InputField>().text = Options.NickName;
-    }
-
-    private void InitializeTitle()
-    {
-        GameObject.Find("UI/Panels/AvatarsPanel/Title/InputField").gameObject.GetComponent<InputField>().text = Options.Title;
-    }
-
-    public void InitializeAvatars(string factionString)
-    {
-        CurrentAvatarsFaction = (Faction) Enum.Parse(typeof(Faction), factionString);
-
-        ClearAvatarsPanel();
-
-        int count = 0;
-
-        List<Type> typelist = Assembly.GetExecutingAssembly().GetTypes()
-            .Where(t => String.Equals(t.Namespace, "UpgradesList.FirstEdition", StringComparison.Ordinal))
-            .ToList();
-
-        foreach (var type in typelist)
-        {
-            if (type.MemberType == MemberTypes.NestedType) continue;
-
-            GenericUpgrade newUpgradeContainer = (GenericUpgrade)System.Activator.CreateInstance(type);
-            if (newUpgradeContainer.UpgradeInfo.Name != null)
-            {
-                if (newUpgradeContainer.Avatar != null && newUpgradeContainer.Avatar.AvatarFaction == CurrentAvatarsFaction) AddAvailableAvatar(newUpgradeContainer, count++);
-            }
+            case "SecondEdition":
+                new SecondEdition();
+                break;
+            case "XWAEdition":
+                new XWAEdition();
+                break;
+            default:
+                break;
         }
     }
 
-    private void ClearAvatarsPanel()
+    public static void SetEdition(Legality format)
     {
-        GameObject avatarsPanel = GameObject.Find("UI/Panels/AvatarsPanel/ContentPanel").gameObject;
-        foreach (Transform transform in avatarsPanel.transform)
+        switch (format)
         {
-            GameObject.Destroy(transform.gameObject);
-        }
-
-        GameObject.Find("UI/Panels/AvatarsPanel/AvatarSelector").GetComponent<Image>().enabled = false;
-
-        Resources.UnloadUnusedAssets();
-    }
-
-    private void AddAvailableAvatar(GenericUpgrade avatarUpgrade, int count)
-    {
-        GameObject prefab = (GameObject)Resources.Load("Prefabs/MainMenu/AvatarImage", typeof(GameObject));
-        GameObject avatarPanel = MonoBehaviour.Instantiate(prefab, GameObject.Find("UI/Panels/AvatarsPanel/ContentPanel").transform);
-
-        int row = count / 8;
-        int column = count - row * 8;
-
-        avatarPanel.transform.localPosition = new Vector2(20 + column * 120, -20 - row * 110);
-        avatarPanel.name = avatarUpgrade.GetType().ToString();
-
-        AvatarFromUpgrade avatar = avatarPanel.GetComponent<AvatarFromUpgrade>();
-        avatar.Initialize(avatarUpgrade.GetType().ToString(), ChangeAvatar);
-
-        if (avatarUpgrade.GetType().ToString() == Options.Avatar)
-        {
-            SetAvatarSelected(avatarPanel.transform.position);
+            case Legality.StandardLegal:
+            case Legality.ExtendedLegal:
+                SetEdition("SecondEdition");
+                break;
+            case Legality.XWA:
+                SetEdition("XWAEdition");
+                break;
+            default:
+                // Should never be hit, do not change edition
+                break;
         }
     }
 
-    private void ChangeAvatar(string avatarName)
+    public void SetFaction(string factionChar)
     {
-        Options.Avatar = avatarName;
-        Options.ChangeParameterValue("Avatar", avatarName);
-
-        SetAvatarSelected(GameObject.Find("UI/Panels/AvatarsPanel/ContentPanel/" + avatarName).transform.position);
+        PopularSquads.SetFaction(factionChar);
     }
 
-    public void SetAvatarSelected(Vector3 position)
+    public void SetFactionForAvatars(string factionChar)
     {
-        GameObject selector = GameObject.Find("UI/Panels/AvatarsPanel/AvatarSelector");
-        selector.GetComponent<Image>().enabled = true;
-        selector.transform.position = position;
+        AvatarsManager.LoadAvatars(factionChar);
     }
 
-    public void ChangeNickName(string text)
+    private void ShowActiveEdition(string editionName)
     {
-        Options.NickName = text;
-        Options.ChangeParameterValue("NickName", text);
-    }
+        foreach (Transform panelTransform in GameObject.Find("UI/Panels/EditionPanel/Content").gameObject.transform)
+        {
+            Image backgroundImage = panelTransform.GetComponent<Image>();
+            if (backgroundImage != null) backgroundImage.enabled = false;
+        }
 
-    public void ChangeTitle(string text)
-    {
-        Options.Title = text;
-        Options.ChangeParameterValue("Title", text);
+        GameObject.Find("UI/Panels/EditionPanel/Content/" + editionName).GetComponent<Image>().enabled = true;
     }
 
     public static void ShowLoadingScreenNetwork()
@@ -352,15 +550,59 @@ public partial class MainMenu : MonoBehaviour {
         });
     }
 
-    public static void ScalePanel(Transform panelTransform, float maxScale = float.MaxValue, bool twoBorders = false)
+    private void ShowNewVersionIsAvailable(string newVersion, string downloadUrl)
     {
-        float bordersSize = (twoBorders) ? 250f : 125f;
-        float globalUiScale = GameObject.Find("UI").GetComponent<RectTransform>().localScale.y;
+        GameObject mainMenuPanel = GameObject.Find("UI/Panels").transform.Find("MainMenuPanel").gameObject;
+        if (!mainMenuPanel.activeSelf) return;
 
-        float scaleX = Screen.width / panelTransform.GetComponent<RectTransform>().sizeDelta.x / globalUiScale;
-        float scaleY = (Screen.height - bordersSize * globalUiScale) / panelTransform.GetComponent<RectTransform>().sizeDelta.y / globalUiScale;
-        float scale = Mathf.Min(scaleX, scaleY);
-        scale = Mathf.Min(scale, maxScale);
-        panelTransform.localScale = new Vector3(scale, scale, scale);
+        GameObject panel = GameObject.Find("UI/Panels").transform.Find("MainMenuPanel").Find("NewVersionIsAvailable").gameObject;
+
+        panel.transform.Find("Text").GetComponent<Text>().text = "New version\nis available!\n\n" + newVersion;
+        panel.transform.position = new Vector2(Screen.width - 20, 20);
+        NewVersionUrl = downloadUrl;
+
+        panel.SetActive(true);
     }
+
+    private void ShowSupportOnPatreon()
+    {
+        //Don't show if new version is available
+        if (Global.LatestVersionInt <= Global.CurrentVersionInt)
+        {
+            GameObject mainMenuPanel = GameObject.Find("UI/Panels").transform.Find("MainMenuPanel").gameObject;
+            if (!mainMenuPanel.activeSelf) return;
+
+            GameObject panel = GameObject.Find("UI/Panels").transform.Find("MainMenuPanel").Find("SupportOnPatreon").gameObject;
+
+            panel.transform.position = new Vector2(Screen.width - 20, 20);
+
+            panel.SetActive(true);
+        }
+    }
+
+    private void ShowSupportUkraine()
+    {
+        GameObject mainMenuPanel = GameObject.Find("UI/Panels").transform.Find("MainMenuPanel").gameObject;
+        if (!mainMenuPanel.activeSelf) return;
+
+        GameObject panel = GameObject.Find("UI/Panels").transform.Find("MainMenuPanel").Find("SupportUkraine").gameObject;
+        panel.SetActive(true);
+    }
+
+    public void StartReplay()
+    {
+        GameController.StartBattle(ReplaysMode.Read);
+    }
+
+    public void StartSquadBuilerMode(string modeName)
+    {
+        ChangePanel("LoadingCardsStubPanel");
+        Global.Instance.StartCoroutine(InitializeSquadBuilderCoroutine(modeName));
+    }
+
+    private void UpdateVersionInfo()
+    {
+        GameObject.Find("UI/Panels/MainMenuPanel/Background/Version/Version Text").GetComponent<Text>().text = Global.CurrentVersion;
+    }
+
 }

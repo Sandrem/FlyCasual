@@ -1,26 +1,22 @@
 ﻿using Ship;
 using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
 
 namespace DamageDeckCardSE
 {
-
     public class DamagedEngine : GenericDamageCard
     {
         public DamagedEngine()
         {
             Name = "Damaged Engine";
             Type = CriticalCardType.Ship;
-            ImageUrl = "https://i.imgur.com/5EbccV2.png";
+            ImageUrl = "DamageCards/DamagedEngine";
         }
 
         public override void ApplyEffect(object sender, EventArgs e)
         {
             Host.AfterGetManeuverColorIncreaseComplexity += TurnManeuversAreHarder;
 
-            Host.Tokens.AssignCondition(typeof(Tokens.DamagedEngineSECritToken));
+            Host.Tokens.AssignCondition(typeof(Tokens.DamagedEngineCritToken));
             Triggers.FinishTrigger();
         }
 
@@ -28,8 +24,8 @@ namespace DamageDeckCardSE
         {
             base.DiscardEffect();
 
-            Messages.ShowInfo("Damaged Engine has been repaired,  " + Host.PilotInfo.PilotName + "'s turn maneuvers regained normal colors");
-            Host.Tokens.RemoveCondition(typeof(Tokens.DamagedEngineSECritToken));
+            Messages.ShowInfo($"{Name} has been repaired, {Host.PilotInfo.PilotName}'s turn maneuvers regained normal colors");
+            Host.Tokens.RemoveCondition(typeof(Tokens.DamagedEngineCritToken));
 
             Host.AfterGetManeuverColorIncreaseComplexity -= TurnManeuversAreHarder;
         }
@@ -49,11 +45,11 @@ namespace DamageDeckCardSE
 
 namespace Tokens
 {
-    public class DamagedEngineSECritToken : CritToken
+    public class DamagedEngineCritToken : CritToken
     {
-        public DamagedEngineSECritToken(GenericShip host) : base(host)
+        public DamagedEngineCritToken(GenericShip host) : base(host)
         {
-            Tooltip = "https://i.imgur.com/5EbccV2.png";
+            Tooltip = "DamageCards/DamagedEngine";
         }
     }
 }

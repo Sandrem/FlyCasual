@@ -1,0 +1,10 @@
+fileFormatVersion: 2
+guid: 99692f99c45c4b47b0500e7abbfd12da
+timeCreated: 1670946969
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Transports/KCP/kcp2k/highlevel/KcpConfig.cs
+  uploadId: 670838

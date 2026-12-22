@@ -97,7 +97,8 @@ namespace BoardTools
                 ShotInfoArc shotInfoArc = new ShotInfoArc(Ship1, Ship2, arc, Weapon);
                 InSectorInfo.Add(arc, shotInfoArc.InArc);
 
-                if (Weapon.WeaponInfo.ArcRestrictions.Count > 0 && !Weapon.WeaponInfo.ArcRestrictions.Contains(arc.ArcType))
+                if (Weapon.WeaponInfo.ArcRestrictions.Count > 0 && !Weapon.WeaponInfo.ArcRestrictions.Contains(arc.ArcType)
+                    && !Ship1.CallCheckWeaponArcRestriction(Weapon, arc.ArcType))
                     continue;
 
                 bool result = shotInfoArc.IsShotAvailable;

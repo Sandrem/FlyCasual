@@ -1,12 +1,9 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.UI;
+﻿using GameCommands;
 using GameModes;
-using GameCommands;
-using UnityEngine.Networking;
 using SquadBuilderNS;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
 
 public static class InformCrit
 {
@@ -14,6 +11,10 @@ public static class InformCrit
     private static MonoBehaviour Behavior;
 
     private static bool NetworkAnyPlayerConfirmedCrit;
+
+    // State of the interrupted subphase, restored after the crit is confirmed
+    private static SubPhases.GenericSubPhase InterruptedSubPhase;
+    private static bool InterruptedSubPhaseWasReadyForCommands;
 
     public static void Initialize()
     {
@@ -75,8 +76,26 @@ public static class InformCrit
 
     private static void ShowPanel()
     {
+        InterruptedSubPhase = Phases.CurrentSubPhase;
+        InterruptedSubPhaseWasReadyForCommands = InterruptedSubPhase.IsReadyForCommands;
+
         Phases.CurrentSubPhase.IsReadyForCommands = true;
-        Roster.GetPlayer(Phases.CurrentSubPhase.RequiredPlayer).InformAboutCrit();
+        GetPlayerToConfirmCrit().InformAboutCrit();
+    }
+
+    private static Players.GenericPlayer GetPlayerToConfirmCrit()
+    {
+        Players.GenericPlayer requiredPlayer = Roster.GetPlayer(Phases.CurrentSubPhase.RequiredPlayer);
+
+        // AI confirms crits by itself only if there are no human players,
+        // so if a crit is dealt while the AI is the required player, let a human confirm it
+        if (requiredPlayer is Players.GenericAiPlayer)
+        {
+            Players.GenericPlayer humanPlayer = Roster.Players.FirstOrDefault(p => p is Players.HumanPlayer);
+            if (humanPlayer != null) return humanPlayer;
+        }
+
+        return requiredPlayer;
     }
 
     public static void ShowPanelVisible()
@@ -114,9 +133,24 @@ public static class InformCrit
         else
         {
             HidePanel();
-            Phases.CurrentSubPhase.IsReadyForCommands = false;
+            RestoreInterruptedSubPhaseState();
             Triggers.FinishTrigger();
         }
+    }
+
+    private static void RestoreInterruptedSubPhaseState()
+    {
+        if (InterruptedSubPhase != null && InterruptedSubPhase == Phases.CurrentSubPhase)
+        {
+            // Crit was dealt during a subphase that was waiting for input (e.g. console command): keep it usable
+            Phases.CurrentSubPhase.IsReadyForCommands = InterruptedSubPhaseWasReadyForCommands;
+        }
+        else
+        {
+            Phases.CurrentSubPhase.IsReadyForCommands = false;
+        }
+
+        InterruptedSubPhase = null;
     }
 
     public static void HidePanel()

@@ -1,0 +1,10 @@
+fileFormatVersion: 2
+guid: f955b76b7956417088c03992b3622dc9
+timeCreated: 1678507210
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129321
+  packageName: Mirror
+  packageVersion: 89.8.0
+  assetPath: Assets/ImportedAssets/Mirror/Core/SnapshotInterpolation/SnapshotInterpolationSettings.cs
+  uploadId: 670838
